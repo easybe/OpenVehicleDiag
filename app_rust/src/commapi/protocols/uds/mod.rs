@@ -567,9 +567,21 @@ impl ProtocolServer for UDSECU {
 
         // Response OK, each DTC = 4 bytes
         for i in (0..response.len()).step_by(4) {
-            let dtc_raw: u32 = (response[i] as u32) << 16 | (response[i+1] as u32) << 8 | response[i+2] as u32;
+            let b0 = response[i];
+            let b1 = response[i+1];
+            let b2 = response[i+2];
+            let dtc_raw: u32 = (b0 as u32) << 16 | (b1 as u32) << 8 | b2 as u32;
 
-            let dtc_string = format!("{:06X}", dtc_raw);
+            // SAE J2012 format. The top two bits of the first byte pick
+            // the system letter, the remaining bits and the second byte
+            // are hex digits, and the third byte is the failure type.
+            let letter = match b0 >> 6 {
+                0 => 'P',
+                1 => 'C',
+                2 => 'B',
+                _ => 'U',
+            };
+            let dtc_string = format!("{}{:02X}{:02X}{:02X}", letter, b0 & 0x3F, b1, b2);
 
             let status = response[i+3];
             

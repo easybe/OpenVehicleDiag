@@ -173,12 +173,19 @@ impl JsonDiagSession {
                         unknown_variant = true;
                         ecu_data.variants[0].clone()
                     });
-                let pattern = &ecu_varient
+                // The variant may carry no matching pattern, either
+                // because detection failed or because the JSON lists a
+                // single variant with no patterns. Fall back to a
+                // placeholder instead of unwrapping an empty find.
+                let pattern = ecu_varient
                     .patterns
                     .iter()
                     .find(|x| x.vendor_id == variant)
-                    .unwrap()
-                    .clone();
+                    .cloned()
+                    .unwrap_or_else(|| ECUVariantPattern {
+                        vendor: "Unknown".into(),
+                        vendor_id: variant,
+                    });
                 println!(
                     "ECU Variant: {} (Vendor: {})",
                     ecu_varient.name, pattern.vendor
