@@ -6,7 +6,10 @@ pub mod draw_routine {
 
     use crate::{
         commapi::{comm_api::ComServer, passthru_api::PassthruApi, protocols::kwp2000::KWP2000ECU},
-        commapi::{comm_api::ISO15765Config, protocols::ProtocolServer},
+        commapi::{
+            iface::{InterfaceConfig, InterfaceType, IFACE_CFG},
+            protocols::{DiagCfg, ProtocolServer},
+        },
         passthru::{PassthruDevice, PassthruDrv},
         themes::images::{TRAY_ICON, TRAY_ICON_DARK},
     };
@@ -20,7 +23,9 @@ pub mod draw_routine {
         end_y: u8,
     }
 
+    // Needs a Passthru adapter connected to an instrument cluster, and never ends.
     #[test]
+    #[ignore]
     fn test_cmd() {
         const LCD_WIDTH: u32 = 60;
         const LCD_HEIGHT: u32 = 100;
@@ -35,18 +40,20 @@ pub mod draw_routine {
         api.open_device().expect("Could not open device!");
 
         // Start ISO-TP KWP2000 session with IC
+        let mut cfg = InterfaceConfig::new();
+        cfg.add_param(IFACE_CFG::BAUDRATE, 500_000);
+        cfg.add_param(IFACE_CFG::ISOTP_BS, 8);
+        cfg.add_param(IFACE_CFG::ISOTP_ST_MIN, 20);
         let server = KWP2000ECU::start_diag_session(
-            api,
-            &ISO15765Config {
-                baud: 500_000,
+            &api,
+            InterfaceType::IsoTp,
+            cfg,
+            None,
+            DiagCfg {
                 send_id: 1460,
                 recv_id: 1268,
-                block_size: 8,
-                sep_time: 20,
-                use_ext_isotp: false,
-                use_ext_can: false,
+                global_id: None,
             },
-            None,
         )
         .expect("Error opening connection with IC ECU");
 
