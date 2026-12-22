@@ -6,7 +6,7 @@ use crate::windows::launcher::{Launcher, LauncherMessage};
 use crate::windows::obd::{OBDHome, OBDMessage};
 use crate::{
     commapi::comm_api::{Capability, ComServer, ComServerError},
-    themes, WIN_HEIGHT,
+    themes,
 };
 use iced::{
     button, executor, time, Align, Application, Clipboard, Column, Command, Container, Element,
@@ -245,7 +245,7 @@ impl Application for MainWindow {
             };
             let page_name = &self.state.get_name();
             let view_contents = Container::new(self.state.view())
-                .height(Length::Units(WIN_HEIGHT as u16 - 50))
+                .height(Length::Fill)
                 .width(Length::Fill);
             let mut s_bar = Row::new()
                 .padding(5)

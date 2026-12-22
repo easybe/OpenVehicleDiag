@@ -36,6 +36,7 @@ hex = "0.4.2"
 image = "0.23.12"
 dialog = "0.3.0"
 backtrace = "0.3.59"
+display-info = "0.5.10"
 
 [target.'cfg(windows)'.dependencies]
 winreg = "0.8"

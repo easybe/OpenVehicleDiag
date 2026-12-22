@@ -2,6 +2,7 @@ use std::{fs::File, io::Write, panic, time};
 use backtrace;
 
 use dialog::DialogBox;
+use display_info::DisplayInfo;
 use iced::{Application, Settings};
 mod cli_tests;
 mod commapi;
@@ -15,14 +16,38 @@ use image::{GenericImageView, ImageFormat};
 use themes::images::TRAY_ICON;
 use windows::window::MainWindow;
 
-pub const WIN_WIDTH: u32 = 1600;
-pub const WIN_HEIGHT: u32 = 900;
+const WIN_WIDTH: u32 = 1600;
+const WIN_HEIGHT: u32 = 900;
+const MIN_WIN_WIDTH: u32 = 1024;
+const MIN_WIN_HEIGHT: u32 = 640;
+
+/// Returns the logical size of the primary screen.
+fn get_screen_size() -> Option<(u32, u32)> {
+    let screen = DisplayInfo::all()
+        .ok()?
+        .into_iter()
+        .find(|screen| screen.is_primary)?;
+    // The size is in physical pixels on Windows only.
+    if cfg!(target_os = "windows") {
+        let width = (screen.width as f32 / screen.scale_factor) as u32;
+        let height = (screen.height as f32 / screen.scale_factor) as u32;
+        return Some((width, height));
+    }
+    Some((screen.width, screen.height))
+}
 
 fn main() -> iced::Result {
     let mut launcher_settings = Settings::default();
-    launcher_settings.window.resizable = false;
-    launcher_settings.window.size = (WIN_WIDTH, WIN_HEIGHT);
-    launcher_settings.window.min_size = Some((WIN_WIDTH, WIN_HEIGHT));
+    // The screen size includes the menu bar, the task bar and the title bar of
+    // the window. These are left out with a margin.
+    let (max_width, max_height) = get_screen_size()
+        .map(|(width, height)| (width * 85 / 100, height * 85 / 100))
+        .unwrap_or((WIN_WIDTH, WIN_HEIGHT));
+    launcher_settings.window.size = (WIN_WIDTH.min(max_width), WIN_HEIGHT.min(max_height));
+    launcher_settings.window.min_size = Some((
+        MIN_WIN_WIDTH.min(max_width),
+        MIN_WIN_HEIGHT.min(max_height),
+    ));
 
     if let Ok(img) = image::load_from_memory_with_format(TRAY_ICON, ImageFormat::Png) {
         launcher_settings.window.icon =
