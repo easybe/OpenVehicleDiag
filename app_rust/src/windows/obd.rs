@@ -5,7 +5,7 @@ use crate::{
         iface::{InterfaceConfig, InterfaceType, PayloadFlag, IFACE_CFG},
         protocols::{
             obd2::{service09::Service09Data, ObdServer},
-            DiagCfg, ProtocolServer,
+            DiagCfg, ProtocolServer, DTC,
         },
     },
     themes::button_coloured,
@@ -26,6 +26,7 @@ pub struct OBDHome {
     obd_server: Option<ObdServer>,
     in_session: bool,
     s09_data: Service09Data,
+    dtcs: Vec<DTC>,
     curr_service: u8,
 }
 
@@ -36,6 +37,7 @@ impl OBDHome {
             obd_server: None,
             in_session: false,
             s09_data: Default::default(),
+            dtcs: Vec::new(),
             curr_service: 0,
         }
     }
@@ -81,15 +83,12 @@ impl OBDHome {
             }
             &OBDMessage::ChooseService(sid) => {
                 if sid == 0x03 {
-                    for dtc in &self.obd_server.as_ref().unwrap().read_errors().unwrap() {
-                        println!(
-                            "Code: {} State: {:?} Desc: {}",
-                            dtc.error,
-                            dtc.state,
-                            ObdServer::get_dtc_desc(dtc)
-                        )
-                    }
-                    return None;
+                    self.dtcs = self
+                        .obd_server
+                        .as_ref()
+                        .unwrap()
+                        .read_errors()
+                        .unwrap_or_default();
                 }
                 self.curr_service = sid; // What service UI should we be in?
             }
@@ -100,6 +99,7 @@ impl OBDHome {
     pub fn view(&self) -> Element<'_, OBDMessage> {
         if self.in_session {
             match self.curr_service {
+                0x03 => self.create_s03_ui(),
                 0x09 => self.create_s09_ui(),
                 _ => self.create_main_ui(),
             }
@@ -179,6 +179,26 @@ impl OBDHome {
             .push(btn_row)
             .align_x(Alignment::Center)
             .into()
+    }
+
+    pub fn create_s03_ui(&self) -> Element<'_, OBDMessage> {
+        let mut column = Column::new().push(title_text("Trouble codes", TitleSize::P3));
+        if self.dtcs.is_empty() {
+            column = column.push(text("No trouble codes stored", TextType::Normal));
+        }
+        for dtc in &self.dtcs {
+            column = column.push(text(
+                format!(
+                    "{} ({:?}): {}",
+                    dtc.error,
+                    dtc.state,
+                    ObdServer::get_dtc_desc(dtc)
+                )
+                .as_str(),
+                TextType::Normal,
+            ));
+        }
+        column.push(self.add_back_button()).into()
     }
 
     pub fn create_s09_ui(&self) -> Element<'_, OBDMessage> {
