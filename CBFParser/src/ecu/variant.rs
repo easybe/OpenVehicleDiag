@@ -20,6 +20,7 @@ impl DTCPoolBounds {
     }
 }
 
+#[allow(dead_code)]
 #[derive(Debug, Clone, Default)]
 pub struct ECUVariant {
     base_addr: usize,

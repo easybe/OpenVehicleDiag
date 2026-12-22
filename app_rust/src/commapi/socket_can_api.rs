@@ -13,9 +13,6 @@ use socketcan_isotp::IsoTpSocket;
 
 use super::comm_api::Capability;
 
-#[derive(Debug, Copy, Clone)]
-pub enum SocketCanIfaceError {}
-
 #[derive(Clone)]
 pub struct SocketCanAPI {
     iface: String,

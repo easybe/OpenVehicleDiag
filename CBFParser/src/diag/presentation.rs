@@ -3,6 +3,7 @@ use common::{raf::Raf, schema::diag::{DataFormat, TableData}};
 use crate::{caesar::{CaesarError, creader}, ctf::ctf_header::CTFLanguage};
 use super::{preparation::Preparation, pres_types::scale::Scale};
 
+#[allow(dead_code)]
 #[derive(Debug, Clone, Default)]
 pub struct Presentation {
     pub qualifier: String,

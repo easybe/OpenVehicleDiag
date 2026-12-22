@@ -245,8 +245,8 @@ impl ComServer for PassthruApi {
         match *self.can_channel_idx.read().unwrap() {
             None => Err(self.convert_error(ERR_INVALID_CHANNEL_ID)),
             Some(idx) => {
-                let mut apply_mask = 0;
-                let mut apply_id = 0;
+                let apply_mask;
+                let apply_id;
                 let f_type = match f {
                     FilterType::Pass { id, mask } => {
                         apply_mask = mask;

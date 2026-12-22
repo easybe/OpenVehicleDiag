@@ -18,6 +18,7 @@ impl Default for ECUType {
     }
 }
 
+#[allow(dead_code)]
 #[derive(Debug, Clone, Default)]
 pub struct VariantPattern {
     unk_buffer_size: i32,

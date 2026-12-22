@@ -2,6 +2,7 @@
 pub mod comm_api;
 pub mod iface;
 pub mod passthru_api;
+#[allow(dead_code)]
 pub mod protocols;
 
 #[cfg(target_os = "linux")]

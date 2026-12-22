@@ -3,6 +3,7 @@ use common::raf::Raf;
 use crate::caesar::{CaesarError, creader};
 use super::STUB_HEADER_SIZE;
 
+#[allow(dead_code)]
 #[derive(Debug, Clone, Default)]
 pub struct CTFHeader {
     unk1: i32,
@@ -48,6 +49,7 @@ impl CTFHeader {
 
 
 
+#[allow(dead_code)]
 #[derive(Debug, Clone, Default)]
 pub struct CTFLanguage {
     qualifier: String,

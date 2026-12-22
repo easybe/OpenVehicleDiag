@@ -38,7 +38,6 @@ impl DiagMessageTrait for KWP2000DiagSessionMsg {
 pub struct KWP2000DiagSession {
     ecu: ISO15765Config,
     server: Box<dyn ComServer>,
-    connect_btn: iced::button::State,
     disconnect_btn: iced::button::State,
     back_btn: iced::button::State,
     can_clear_codes: bool,
@@ -57,7 +56,6 @@ impl KWP2000DiagSession {
         Ok(Self {
             ecu,
             server: comm_server,
-            connect_btn: Default::default(),
             disconnect_btn: Default::default(),
             back_btn: Default::default(),
             diag_server: None,

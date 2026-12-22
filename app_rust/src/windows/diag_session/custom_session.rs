@@ -15,6 +15,7 @@ impl DiagMessageTrait for CustomDiagSessionMsg {
     }
 }
 
+#[allow(dead_code)]
 #[derive(Debug, Clone)]
 pub struct CustomDiagSession {
     server: Box<dyn ComServer>,

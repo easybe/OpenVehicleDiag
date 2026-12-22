@@ -45,7 +45,6 @@ pub struct DiagManual {
     uds_btn_state: iced::button::State,
     kwp_btn_state: iced::button::State,
     custom_btn_state: iced::button::State,
-    json_btn_state: iced::button::State,
     session: Option<DiagSession>,
 
     // Input for custom session!
@@ -76,7 +75,6 @@ impl DiagManual {
             uds_btn_state: Default::default(),
             kwp_btn_state: Default::default(),
             custom_btn_state: Default::default(),
-            json_btn_state: Default::default(),
             session: None,
             str_send_id: Default::default(),
             str_recv_id: Default::default(),

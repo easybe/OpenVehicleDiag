@@ -1,6 +1,7 @@
 use common::raf::Raf;
 use crate::{caesar::{CaesarError, creader}, ctf::ctf_header::CTFLanguage};
 
+#[allow(dead_code)]
 #[derive(Debug, Clone, Default)]
 pub struct Scale {
     pub enum_lower_bound: i32,

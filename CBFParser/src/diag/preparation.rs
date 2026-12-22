@@ -25,6 +25,7 @@ impl Default for InferredDataType {
 }
 
 
+#[allow(dead_code)]
 #[derive(Debug, Clone, Default)]
 pub struct Preparation {
     pub qualifier: String,

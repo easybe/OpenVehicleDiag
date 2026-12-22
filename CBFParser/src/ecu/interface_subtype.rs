@@ -45,6 +45,7 @@ impl Default for ParamName {
 }
 
 
+#[allow(dead_code)]
 #[derive(Debug, Clone, Default)]
 pub struct InterfaceSubType {
     pub qualifier: String,

@@ -43,6 +43,7 @@ impl Default for ServiceType {
 }
 
 
+#[allow(dead_code)]
 #[derive(Debug, Clone, Default)]
 pub struct Service {
     pub qualifier: String,

@@ -3,6 +3,7 @@ use crate::caesar::{CaesarError, creader};
 use super::interface::ECUInterface;
 
 
+#[allow(dead_code)]
 #[derive(Debug, Clone, Default)]
 pub struct ComParameter {
     pub param_idx: i32,

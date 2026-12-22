@@ -124,7 +124,6 @@ pub trait Interface: Send + Sync + Debug {
             return Ok(res[0].clone());
         }
     }
-    fn get_server(&self) -> Box<dyn ComServer>;
     fn clone_box(&self) -> Box<dyn Interface>;
 }
 
@@ -201,10 +200,6 @@ impl Interface for CanbusInterface {
 
     fn rem_filter(&mut self, f_id: u32) -> InterfaceResult<()> {
         self.dev.rem_can_filter(f_id)
-    }
-
-    fn get_server(&self) -> Box<dyn ComServer> {
-        self.dev.clone_box()
     }
 
     fn clone_box(&self) -> Box<dyn Interface> {
@@ -296,10 +291,6 @@ impl Interface for IsoTPInterface {
         self.dev.rem_iso15765_filter(f_id)
     }
 
-    fn get_server(&self) -> Box<dyn ComServer> {
-        self.dev.clone_box()
-    }
-
     fn clone_box(&self) -> Box<dyn Interface> {
         Box::new(Self {
             dev: self.dev.clone(),
@@ -356,10 +347,6 @@ impl Interface for Iso14230Interface {
         todo!()
     }
 
-    fn get_server(&self) -> Box<dyn ComServer> {
-        self.dev.clone_box()
-    }
-
     fn clone_box(&self) -> Box<dyn Interface> {
         Box::new(Self {
             dev: self.dev.clone(),
@@ -414,10 +401,6 @@ impl Interface for Iso9141Interface {
 
     fn rem_filter(&mut self, f_id: u32) -> InterfaceResult<()> {
         todo!()
-    }
-
-    fn get_server(&self) -> Box<dyn ComServer> {
-        self.dev.clone_box()
     }
 
     fn clone_box(&self) -> Box<dyn Interface> {
@@ -531,13 +514,6 @@ impl Interface for DynamicInterface {
 
     fn setup(&mut self, cfg: &InterfaceConfig) -> InterfaceResult<()> {
         self.exec(|iface| iface.setup(cfg))
-    }
-
-    fn get_server(&self) -> Box<dyn ComServer> {
-        match &self.iface {
-            Some(x) => x.lock().unwrap().get_server(),
-            None => panic!("Illegal access of null interface"),
-        }
     }
 
     fn clone_box(&self) -> Box<dyn Interface> {

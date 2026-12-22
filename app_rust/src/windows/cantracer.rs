@@ -10,11 +10,10 @@ use crate::{
 use iced::{button, Color, Column, Element, Length, Row, Scrollable, Subscription, Text};
 use iced::{pick_list, time};
 use std::collections::HashMap;
-use std::time::Instant;
 
 #[derive(Debug, Clone)]
 pub enum TracerMessage {
-    NewData(Instant),
+    NewData,
     ToggleCan,
     ToggleExt(bool),
     SelectBaud(CanSpeed),
@@ -174,7 +173,7 @@ impl<'a> CanTracer {
 
     pub fn update(&mut self, msg: &TracerMessage) -> Option<WindowMessage> {
         match msg {
-            TracerMessage::NewData(_) => {
+            TracerMessage::NewData => {
                 match self.can_interface.recv_data(100, 0) {
                     Ok(m) if m.is_empty() => {}
                     Ok(m) => {
@@ -207,7 +206,7 @@ impl<'a> CanTracer {
 
     pub fn subscription(&self) -> Subscription<TracerMessage> {
         if self.is_connected {
-            return time::every(std::time::Duration::from_millis(10)).map(TracerMessage::NewData);
+            return time::every(std::time::Duration::from_millis(10)).map(|_| TracerMessage::NewData);
         }
         Subscription::none()
     }

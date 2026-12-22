@@ -32,6 +32,7 @@ impl Block {
 }
 
 
+#[allow(dead_code)]
 #[derive(Debug, Clone, Default)]
 pub struct ECU {
     pub qualifier: String,

@@ -65,7 +65,6 @@ impl DiagMessageTrait for JsonDiagSessionMsg {
 #[derive(Debug, Clone)]
 pub struct DisplayableDTC {
     code: String, // DTC Itself
-    summary: String,
     desc: String,
     state: DTCState,
     mil_on: bool,
@@ -82,7 +81,6 @@ pub enum TargetPage {
 
 #[derive(Debug, Clone)]
 pub struct JsonDiagSession {
-    unknown_variant: bool,
     connection_settings: Connection,
     server: DiagServer,
     ecu_text: (String, String),
@@ -97,8 +95,6 @@ pub struct JsonDiagSession {
     btn2: iced::button::State,
     btn3: iced::button::State,
     page_state: TargetPage,
-    scroll_state1: iced::scrollable::State,
-    scroll_state2: iced::scrollable::State,
     tables: Vec<Table>,
 }
 
@@ -157,7 +153,6 @@ impl JsonDiagSession {
             Ok(server) => {
                 println!("Server started");
                 let variant = server.get_variant_id()? as u32;
-                let mut unknown_variant = false;
                 let ecu_varient = ecu_data
                     .variants
                     .clone()
@@ -170,7 +165,6 @@ impl JsonDiagSession {
                     })
                     .unwrap_or_else(|| {
                         eprintln!("WARNING. Unknown ECU Variant!");
-                        unknown_variant = true;
                         ecu_data.variants[0].clone()
                     });
                 // The variant may carry no matching pattern, either
@@ -204,7 +198,6 @@ impl JsonDiagSession {
                 let actuation_functions: Vec<ServiceRef> = Vec::new();
 
                 Ok(Self {
-                    unknown_variant,
                     connection_settings: connection_settings,
                     ecu_text: (ecu_data.name, ecu_data.description),
                     server,
@@ -223,8 +216,6 @@ impl JsonDiagSession {
                     looping_text: String::new(),
                     logged_dtcs: Vec::new(),
                     page_state: TargetPage::Main,
-                    scroll_state1: iced::scrollable::State::default(),
-                    scroll_state2: iced::scrollable::State::default(),
                     tables: vec![Table::default(); MAX_TABLES],
                 })
             }
@@ -473,7 +464,6 @@ impl SessionTrait for JsonDiagSession {
                                 });
                             let mut res = DisplayableDTC {
                                 code: ecu_dtc.error_name.clone(),
-                                summary: ecu_dtc.summary.clone(),
                                 desc: ecu_dtc.description.clone(),
                                 state: raw_dtc.state,
                                 mil_on: raw_dtc.check_engine_on,
