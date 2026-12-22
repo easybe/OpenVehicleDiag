@@ -216,7 +216,8 @@ impl Launcher {
                         .height(Length::Units(300)),
                 )
                 .push(selection)
-                .spacing(10);
+                .spacing(10)
+                .padding(20);
             #[cfg(target_os = "linux")]
             {
                 if self.device_names_socketcan.is_empty() {
