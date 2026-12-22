@@ -271,10 +271,13 @@ impl ProtocolServer for ObdServer {
         let mut dyn_interface =
             DynamicInterface::new(comm_server, interface_type, &interface_cfg)?.clone_box();
         if interface_type == InterfaceType::IsoTp {
+            // The request goes to the functional ID, but the ECU expects flow
+            // control on its physical request ID. ISO 15765-4 places that 8
+            // below the response ID.
             dyn_interface.add_filter(FilterType::IsoTP {
                 id: diag_cfg.recv_id,
                 mask: 0xFFFF,
-                fc: diag_cfg.send_id,
+                fc: diag_cfg.recv_id - 8,
             })?;
         } else {
             return Err(ProtocolError::CustomError(
