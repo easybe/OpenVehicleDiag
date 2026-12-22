@@ -1,6 +1,7 @@
 use std::{
+    io::ErrorKind,
     sync::{Arc, RwLock},
-    time::Instant,
+    time::{Duration, Instant},
 };
 
 use crate::commapi::comm_api::{
@@ -8,7 +9,9 @@ use crate::commapi::comm_api::{
 };
 use crate::commapi;
 use commapi::comm_api::ComServer;
-use socketcan::{CanFilter, CanSocket, ConstructionError, Socket, SocketOptions};
+use socketcan::{
+    CanFilter, CanSocket, ConstructionError, Frame, ShouldRetry, Socket, SocketOptions,
+};
 use socketcan_isotp::IsoTpSocket;
 
 use super::comm_api::Capability;
@@ -105,7 +108,7 @@ impl SocketCanAPI {
         Ok(())
     }
 
-    fn run_can_iface<T, F: Fn(&CanSocket) -> Result<T, ComServerError>>(
+    fn run_can_iface<T, F: FnOnce(&CanSocket) -> Result<T, ComServerError>>(
         &self,
         func: F,
     ) -> Result<T, ComServerError> {
@@ -140,27 +143,33 @@ impl ComServer for SocketCanAPI {
         data: &[CanFrame],
         timeout_ms: u32,
     ) -> Result<usize, ComServerError> {
-        if let Some(socket) = self.sockcan_iface.read().unwrap().as_ref() {
-            if timeout_ms == 0 {
-                for x in data {
-                    //socket.write_frame(x.into()).map_err(|x| ComServerError {
-                    //    err_code: 1,
-                    //    err_desc: x.to_string(),
-                    //})?;
+        let guard = self.sockcan_iface.read().unwrap();
+        let socket = guard.as_ref().ok_or(ComServerError {
+            err_code: 2,
+            err_desc: "SocketCAN interface not open".into(),
+        })?;
+        let deadline = Instant::now() + Duration::from_millis(timeout_ms as u64);
+        for (sent, x) in data.iter().enumerate() {
+            let frame = socketcan::CanFrame::from_raw_id(x.id, x.get_data()).ok_or(
+                ComServerError {
+                    err_code: 99,
+                    err_desc: format!("Invalid CAN frame (ID 0x{:X})", x.id),
+                },
+            )?;
+            // The socket is non-blocking. With a timeout, retry while the
+            // Tx queue is full; without one, fail on the first full queue.
+            loop {
+                match socket.write_frame(&frame) {
+                    Ok(()) => break,
+                    Err(e) if e.should_retry() && Instant::now() < deadline => {
+                        std::thread::sleep(Duration::from_millis(1))
+                    }
+                    Err(e) if sent > 0 && e.should_retry() => return Ok(sent),
+                    Err(e) => return Err(e.into()),
                 }
-            } else {
-                //socket.write_frame_insist(x).map_err(|x| ComServerError {
-                //    err_code: 1,
-                //    err_desc: x.to_string(),
-                //})?;
             }
-            Ok(data.len())
-        } else {
-            Err(ComServerError {
-                err_code: 2,
-                err_desc: "SocketCAN interface not open".into(),
-            })
         }
+        Ok(data.len())
     }
 
     fn read_can_packets(
@@ -168,32 +177,32 @@ impl ComServer for SocketCanAPI {
         timeout_ms: u32,
         max_msgs: usize,
     ) -> Result<Vec<CanFrame>, ComServerError> {
-        // Timeout is handled manually here!
-        let mut res: Vec<CanFrame> = Vec::with_capacity(max_msgs);
-
-        if timeout_ms == 0 {
-            let v_timeout = 10;
-            match &self.run_can_iface(|x| x.read_frame().map_err(|x| x.into())) {
-                Ok(cf) => res.push(CanFrame::from(*cf)),
-                Err(e) => {
-                    return Ok(res); // Return what we have
-                }
+        let mut res: Vec<CanFrame> = Vec::new();
+        let deadline = Instant::now() + Duration::from_millis(timeout_ms as u64);
+        self.run_can_iface(|socket| {
+            while res.len() < max_msgs {
+                // Drain everything already queued first.
+                let frame = match socket.read_frame() {
+                    Ok(f) => f,
+                    Err(e) if e.should_retry() => {
+                        let now = Instant::now();
+                        if now >= deadline {
+                            break; // Nothing more within the timeout
+                        }
+                        match socket.read_frame_timeout(deadline - now) {
+                            Ok(f) => f,
+                            Err(e) if e.should_retry() || e.kind() == ErrorKind::TimedOut => {
+                                continue
+                            }
+                            Err(e) => return Err(e.into()),
+                        }
+                    }
+                    Err(e) => return Err(e.into()),
+                };
+                res.push(CanFrame::from(frame));
             }
-            if res.len() == max_msgs {
-                return Ok(res);
-            }
-        } else {
-            let start = Instant::now();
-            while start.elapsed().as_millis() <= timeout_ms as u128 {
-                match &self.run_can_iface(|x| x.read_frame().map_err(|x| x.into())) {
-                    Ok(cf) => res.push(CanFrame::from(*cf)),
-                    Err(_) => {} // Ignore error when using timeout
-                }
-                if res.len() == max_msgs {
-                    return Ok(res);
-                }
-            }
-        }
+            Ok(())
+        })?;
         Ok(res)
     }
 
@@ -288,7 +297,7 @@ impl ComServer for SocketCanAPI {
             return Ok(()); // No socket to close
         }
         self.can_filters = [None; 10]; // Remove all filters
-        drop(self.sockcan_iface.write().unwrap()); // Dropping the socketCAN Iface closes it
+        self.sockcan_iface.write().unwrap().take(); // Dropping the socket closes it
         Ok(())
     }
 
