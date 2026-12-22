@@ -1,4 +1,4 @@
-use std::{fs::File, io::Read};
+use std::{fs, fs::File, io::Read};
 
 use common::schema::OvdECU;
 use iced::widget::{Column, Row};
@@ -20,6 +20,7 @@ use super::{
 pub enum DiagManualMessage {
     LaunchFileBrowser,
     PickECU(ECUDiagSettings),
+    PickJSON(String),
     LaunchKWP,
     LaunchKWPCustom,
     LaunchUDS,
@@ -42,6 +43,7 @@ pub struct DiagManual {
     status: String,
     curr_ecu: Option<ECUDiagSettings>,
     session: Option<DiagSession>,
+    json_ecus: Vec<OvdECU>,
 
     // Input for custom session!
     str_send_id: String,
@@ -58,10 +60,44 @@ impl DiagManual {
             status: "".into(),
             curr_ecu: None,
             session: None,
+            json_ecus: Self::load_json_ecus(),
             str_send_id: Default::default(),
             str_recv_id: Default::default(),
             str_bs: Default::default(),
             str_sep: Default::default(),
+        }
+    }
+
+    /// Loads the ECU JSON files in the `ecus` directory, sorted by description.
+    /// The directory is relative to the current directory. Files that are not
+    /// ECU JSON files are skipped.
+    fn load_json_ecus() -> Vec<OvdECU> {
+        let mut ecus = Vec::new();
+        if let Ok(entries) = fs::read_dir("ecus") {
+            for entry in entries.flatten() {
+                let path = entry.path();
+                if path.extension().map_or(true, |e| e != "json") {
+                    continue;
+                }
+                let Ok(json) = fs::read_to_string(&path) else {
+                    continue;
+                };
+                if let Ok(ecu) = serde_json::from_str::<OvdECU>(&json) {
+                    ecus.push(ecu);
+                }
+            }
+        }
+        ecus.sort_by(|a, b| a.description.cmp(&b.description));
+        ecus
+    }
+
+    fn launch_json_session(&mut self, ecu: OvdECU) {
+        self.car = None;
+        if ecu.connections.len() == 1 {
+            let con = ecu.connections[0].clone();
+            self.launch_diag_session(SessionType::JSON(ecu, con), false)
+        } else {
+            self.status = format!("TODO - Multiple connection dialog!")
         }
     }
 
@@ -98,13 +134,7 @@ impl DiagManual {
                                 self.curr_ecu = None;
                                 self.car = Some(car)
                             } else if let Ok(ecu) = serde_json::from_str::<OvdECU>(&str) {
-                                self.car = None;
-                                if ecu.connections.len() == 1 {
-                                    let con = ecu.connections[0].clone();
-                                    self.launch_diag_session(SessionType::JSON(ecu, con), false)
-                                } else {
-                                    self.status = format!("TODO - Multiple connection dialog!")
-                                }
+                                self.launch_json_session(ecu)
                             } else {
                                 self.status = format!("Error processing input file!")
                             }
@@ -117,6 +147,11 @@ impl DiagManual {
                 }
             }
             DiagManualMessage::PickECU(e) => self.curr_ecu = Some(e.clone()),
+            DiagManualMessage::PickJSON(description) => {
+                if let Some(ecu) = self.json_ecus.iter().find(|e| &e.description == description) {
+                    self.launch_json_session(ecu.clone())
+                }
+            }
             DiagManualMessage::LaunchKWP => self.launch_diag_session(SessionType::KWP, false),
             DiagManualMessage::LaunchUDS => self.launch_diag_session(SessionType::UDS, false),
             DiagManualMessage::LaunchCustom => self.launch_diag_session(SessionType::Custom, false),
@@ -291,6 +326,15 @@ impl DiagManual {
             button_outlined("Load save / ECU JSON file", ButtonType::Success)
                 .on_press(DiagManualMessage::LaunchFileBrowser),
         );
+
+        if !self.json_ecus.is_empty() {
+            let descriptions: Vec<String> =
+                self.json_ecus.iter().map(|e| e.description.clone()).collect();
+            view = view.push(
+                picklist(descriptions, None, DiagManualMessage::PickJSON)
+                    .placeholder("Pick an ECU JSON file from the ecus directory"),
+            );
+        }
 
         if let Some(car) = &self.car {
             view = view.push(text(
