@@ -9,7 +9,7 @@ use iced::{Align, Column, Element, Length, Row, Space};
 use crate::{
     commapi::{
         self,
-        comm_api::{ComServer, FilterType},
+        comm_api::{Capability, ComServer, FilterType},
         iface::{
             BufferType, DynamicInterface, Interface, InterfaceConfig, InterfacePayload,
             InterfaceType, PayloadFlag, IFACE_CFG,
@@ -71,7 +71,9 @@ impl DiagScanner {
     fn increment_stage(&mut self) -> Option<DiagScannerMessage> {
         match self.curr_stage {
             0 => {
-                if self.adapter.read_battery_voltage().unwrap_or(0.0) < 11.7 {
+                let can_read_voltage =
+                    self.adapter.get_capabilities().battery_voltage == Capability::Yes;
+                if can_read_voltage && self.adapter.read_battery_voltage().unwrap_or(0.0) < 11.7 {
                     self.status = "Battery voltage too low / Could not read battery voltage".into();
                     return None;
                 }
