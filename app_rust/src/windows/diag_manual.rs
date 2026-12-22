@@ -300,7 +300,7 @@ impl DiagManual {
         }
     }
 
-    pub fn view(&mut self) -> Element<DiagManualMessage> {
+    pub fn view(&mut self) -> Element<'_, DiagManualMessage> {
         if let Some(ref mut session) = self.session {
             return session.view().map(DiagManualMessage::Session);
         }

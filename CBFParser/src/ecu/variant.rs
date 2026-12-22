@@ -1,4 +1,4 @@
-use std::{ops::Deref, vec};
+use std::vec;
 use common::raf::Raf;
 use crate::{caesar::{CaesarError, PoolTuple, creader}, ctf::ctf_header::CTFLanguage, diag::{dtc::DTC, service::Service}};
 use super::{ECU, variant_pattern::{VariantPattern}, com_param::ComParameter};
@@ -233,7 +233,7 @@ impl ECUVariant {
                 for s in &sorted {
                     let xref = self.xref_list[idx as usize] as usize;
                     if s.pool_idx == xref {
-                        dtc.envs.push(s.deref().clone());
+                        dtc.envs.push((*s).clone());
                         break;
                     }
                 }

@@ -1,7 +1,7 @@
 use crate::commapi::comm_api::{
     CanFrame, Capability, ComServer, ComServerError, DeviceCapabilities, FilterType, ISO15765Data,
 };
-use crate::passthru::{self, DrvVersion, PassthruDevice, PassthruDrv};
+use crate::passthru::{DrvVersion, PassthruDevice, PassthruDrv};
 use j2534_rust::FilterType::{BLOCK_FILTER, FLOW_CONTROL_FILTER, PASS_FILTER};
 use j2534_rust::IoctlID::READ_VBATT;
 use j2534_rust::PassthruError::{ERR_FAILED, ERR_INVALID_CHANNEL_ID};

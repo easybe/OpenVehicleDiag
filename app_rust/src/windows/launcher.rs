@@ -1,3 +1,4 @@
+#[cfg(target_os = "linux")]
 use std::process::Command;
 
 use crate::commapi::passthru_api::PassthruApi;
@@ -164,7 +165,7 @@ impl Launcher {
         None
     }
 
-    pub fn view(&mut self) -> Element<LauncherMessage> {
+    pub fn view(&mut self) -> Element<'_, LauncherMessage> {
         #[cfg_attr(target_os = "windows", allow(unused_mut))]
         let mut selection = Row::new()
             .push(Text::new("API:"))
@@ -209,6 +210,7 @@ impl Launcher {
         }
 
         let mut contents = if self.api_selection == API::SocketCAN {
+            #[cfg_attr(not(target_os = "linux"), allow(unused_mut))]
             let mut c = Column::new()
                 .push(
                     get_launcher_image()
@@ -379,6 +381,7 @@ impl Launcher {
         }
     }
 
+    #[cfg(target_os = "linux")]
     fn find_devices_socketcan() -> Vec<String> {
         let cmd = Command::new("ip")
             .arg("-o")

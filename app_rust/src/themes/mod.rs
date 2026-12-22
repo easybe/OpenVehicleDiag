@@ -68,7 +68,7 @@ pub fn toggle_theme() {
 }
 
 pub(crate) fn get_theme<'a>() -> &'a Style {
-    unsafe { &CURR_THEME }
+    unsafe { &*std::ptr::addr_of!(CURR_THEME) }
 }
 
 #[allow(dead_code)]

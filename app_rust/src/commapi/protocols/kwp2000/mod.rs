@@ -1,5 +1,5 @@
 use commapi::{
-    comm_api::{ComServer, ISO15765Config},
+    comm_api::ComServer,
     protocols::DTCState,
 };
 use std::sync::atomic::Ordering::Relaxed;
@@ -17,7 +17,7 @@ use crate::commapi::{
     self,
     comm_api::FilterType,
     iface::{
-        DynamicInterface, Interface, InterfaceConfig, InterfaceType, IsoTPInterface, PayloadFlag,
+        DynamicInterface, Interface, InterfaceConfig, InterfaceType, PayloadFlag,
     },
 };
 

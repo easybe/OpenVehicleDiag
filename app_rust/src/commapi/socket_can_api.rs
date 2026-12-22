@@ -1,16 +1,15 @@
 use std::{
-    borrow::Borrow,
-    sync::{Arc, PoisonError, RwLock},
+    sync::{Arc, RwLock},
     time::Instant,
 };
 
 use crate::commapi::comm_api::{
     CanFrame, ComServerError, DeviceCapabilities, FilterType, ISO15765Data,
 };
-use crate::{commapi, main};
+use crate::commapi;
 use commapi::comm_api::ComServer;
 use socketcan::{CanFilter, CanSocket, ConstructionError, Socket, SocketOptions};
-use socketcan_isotp::{IsoTpOptions, IsoTpSocket};
+use socketcan_isotp::IsoTpSocket;
 
 use super::comm_api::Capability;
 

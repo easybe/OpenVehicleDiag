@@ -1,7 +1,7 @@
 use crate::themes::{button_coloured, container, text, toggle_theme, ButtonType, TextType};
 use crate::windows::cantracer::{CanTracer, TracerMessage};
 use crate::windows::diag_home::DiagHomeMessage;
-use crate::windows::home::{Home, HomeMessage};
+use crate::windows::home::Home;
 use crate::windows::launcher::{Launcher, LauncherMessage};
 use crate::windows::obd::{OBDHome, OBDMessage};
 use crate::{
@@ -57,7 +57,7 @@ pub enum WindowStateName {
 }
 
 impl<'a> WindowState {
-    fn view(&mut self) -> Element<WindowMessage> {
+    fn view(&mut self) -> Element<'_, WindowMessage> {
         match self {
             Self::Launcher(launcher) => launcher.view().map(WindowMessage::Launcher),
             Self::Home(home) => home.view(),

@@ -237,7 +237,7 @@ impl JsonDiagSession {
 }
 
 impl JsonDiagSession {
-    pub fn draw_main_ui(&mut self) -> iced::Element<JsonDiagSessionMsg> {
+    pub fn draw_main_ui(&mut self) -> iced::Element<'_, JsonDiagSessionMsg> {
         let mut btn_view = Column::new()
             .push(
                 button_outlined(&mut self.btn1, "ECU Information", ButtonType::Primary)
@@ -286,7 +286,7 @@ impl JsonDiagSession {
             ).into()
     }
 
-    pub fn draw_error_ui(&mut self) -> iced::Element<JsonDiagSessionMsg> {
+    pub fn draw_error_ui(&mut self) -> iced::Element<'_, JsonDiagSessionMsg> {
         // Create a table of errors
         // Top row (Clear + back button)
 
@@ -359,7 +359,7 @@ impl JsonDiagSession {
         }
     }
 
-    pub fn draw_info_ui(&mut self) -> iced::Element<JsonDiagSessionMsg> {
+    pub fn draw_info_ui(&mut self) -> iced::Element<'_, JsonDiagSessionMsg> {
         let content = Column::new()
             .padding(8)
             .spacing(8)
@@ -393,8 +393,8 @@ impl JsonDiagSession {
 }
 
 impl SessionTrait for JsonDiagSession {
-    type msg = JsonDiagSessionMsg;
-    fn view(&mut self) -> iced::Element<Self::msg> {
+    type Msg = JsonDiagSessionMsg;
+    fn view(&mut self) -> iced::Element<'_, Self::Msg> {
         match self.page_state {
             TargetPage::Main => self.draw_main_ui(),
             TargetPage::Error => self.draw_error_ui(),
@@ -404,7 +404,7 @@ impl SessionTrait for JsonDiagSession {
         .into()
     }
 
-    fn update(&mut self, msg: &Self::msg) -> Option<Self::msg> {
+    fn update(&mut self, msg: &Self::Msg) -> Option<Self::Msg> {
         //self.log_view.clear_logs();
         match msg {
             JsonDiagSessionMsg::Navigate(target) => self.page_state = *target,
@@ -609,7 +609,7 @@ impl SessionTrait for JsonDiagSession {
         None
     }
 
-    fn subscription(&self) -> iced::Subscription<Self::msg> {
+    fn subscription(&self) -> iced::Subscription<Self::Msg> {
         if self.looping_service.is_some() {
             return time::every(std::time::Duration::from_millis(500))
                 .map(JsonDiagSessionMsg::LoopRead);
@@ -749,7 +749,7 @@ impl ServiceSelector {
         }
     }
 
-    pub fn view(&mut self) -> iced::Element<SelectorMsg> {
+    pub fn view(&mut self) -> iced::Element<'_, SelectorMsg> {
         let r_btn = match self.view_selection[0] {
             false => button_outlined(&mut self.r_btn, "Read", ButtonType::Info),
             true => button_coloured(&mut self.r_btn, "Read", ButtonType::Info),

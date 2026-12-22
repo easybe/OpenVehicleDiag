@@ -1,8 +1,5 @@
 use std::{
     borrow::BorrowMut,
-    cell::RefCell,
-    sync::{atomic::AtomicBool, Arc},
-    thread::JoinHandle,
     time::Instant,
 };
 
@@ -81,9 +78,9 @@ impl UDSDiagSession {
 }
 
 impl SessionTrait for UDSDiagSession {
-    type msg = UDSDiagSessionMsg;
+    type Msg = UDSDiagSessionMsg;
 
-    fn view(&mut self) -> iced::Element<Self::msg> {
+    fn view(&mut self) -> iced::Element<'_, Self::Msg> {
         let mut ui = Column::new().push(title_text("KWP2000 diagnostic session", TitleSize::P3));
 
         let in_session = if let Some(ref s) = self.diag_server {
@@ -168,7 +165,7 @@ impl SessionTrait for UDSDiagSession {
             .into()
     }
 
-    fn update(&mut self, msg: &Self::msg) -> Option<Self::msg> {
+    fn update(&mut self, msg: &Self::Msg) -> Option<Self::Msg> {
         match msg {
             UDSDiagSessionMsg::ConnectECU => {
                 let mut cfg = InterfaceConfig::new();
@@ -300,7 +297,7 @@ impl SessionTrait for UDSDiagSession {
         None
     }
 
-    fn subscription(&self) -> iced::Subscription<Self::msg> {
+    fn subscription(&self) -> iced::Subscription<Self::Msg> {
         if self.diag_server.is_some() {
             time::every(std::time::Duration::from_millis(250)).map(UDSDiagSessionMsg::PollServer)
         } else {

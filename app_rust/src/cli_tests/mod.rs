@@ -11,10 +11,9 @@ pub mod draw_routine {
             protocols::{DiagCfg, ProtocolServer},
         },
         passthru::{PassthruDevice, PassthruDrv},
-        themes::images::{TRAY_ICON, TRAY_ICON_DARK},
     };
 
-    pub const test_img: &[u8] = include_bytes!("../../img/cat.png");
+    pub const TEST_IMG: &[u8] = include_bytes!("../../img/cat.png");
 
     struct Line {
         start_x: u8,
@@ -58,7 +57,7 @@ pub mod draw_routine {
         .expect("Error opening connection with IC ECU");
 
         // W203 IC is 56 pixels wide, ~100 tall for the top zone
-        let img = image::load_from_memory_with_format(test_img, ImageFormat::Png)
+        let img = image::load_from_memory_with_format(TEST_IMG, ImageFormat::Png)
             .expect("Error loading image");
 
         // get scale bounds for the image
@@ -105,11 +104,11 @@ pub mod draw_routine {
 
         for l in lines {
             // Send draw line command to LCD
-            server.run_command(0x31, &[0x03, 0x06, l.start_x, l.start_y, l.end_x, l.end_y]);
+            let _ = server.run_command(0x31, &[0x03, 0x06, l.start_x, l.start_y, l.end_x, l.end_y]);
         }
 
         loop {
-            server.run_command(0x31, &[03, 06, 00, 00, 00, 00]); // Keep the test active (Stops LCD from clearing after test)
+            let _ = server.run_command(0x31, &[03, 06, 00, 00, 00, 00]); // Keep the test active (Stops LCD from clearing after test)
         }
     }
 }

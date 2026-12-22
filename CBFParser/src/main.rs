@@ -1,11 +1,9 @@
 use std::{collections::HashMap, env, io::Write};
 use std::fs::File;
 use caesar::container;
-use cbf_parser::diag::service::Service;
 use diag::service::{ServiceType};
-use common::{raf::Raf, schema::{Connection, diag::{DataFormat, StringEncoding, TableData}}};
+use common::{raf::Raf, schema::Connection};
 use common::schema::{OvdECU, variant::{ECUVariantDefinition, ECUVariantPattern}, diag::{dtc::ECUDTC, service::{Parameter}}};
-use diag::{preparation::InferredDataType};
 use ecu::ECU;
 use std::io::Read;
 

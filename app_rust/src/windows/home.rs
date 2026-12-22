@@ -37,7 +37,7 @@ impl Home {
         None
     }
 
-    pub fn view(&mut self) -> Element<WindowMessage> {
+    pub fn view(&mut self) -> Element<'_, WindowMessage> {
         let cap = self.server.get_capabilities();
         let contents = Column::new()
             .padding(10)

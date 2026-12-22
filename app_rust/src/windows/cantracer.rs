@@ -212,7 +212,7 @@ impl<'a> CanTracer {
         Subscription::none()
     }
 
-    pub fn view(&mut self) -> Element<TracerMessage> {
+    pub fn view(&mut self) -> Element<'_, TracerMessage> {
         let btn = match self.is_connected {
             false => button_coloured(&mut self.btn_state, "Connect", ButtonType::Info),
             true => button_coloured(&mut self.btn_state, "Disconnect", ButtonType::Info),

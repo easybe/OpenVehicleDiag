@@ -14,7 +14,7 @@ lazy_static! {
 use winreg::enums::*;
 
 #[cfg(windows)]
-use winreg::{RegKey, RegValue};
+use winreg::RegKey;
 
 /// Result which contains a PASSTHRU_ERROR in it's Err() variant
 pub type Result<T> = std::result::Result<T, j2534_rust::PassthruError>;

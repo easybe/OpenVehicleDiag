@@ -31,7 +31,7 @@ impl ProtocolError {
             ProtocolError::CommError(_) => false,
             ProtocolError::ProtocolError(_) => false,
             ProtocolError::CustomError(_) => false,
-            ProtocolError::InvalidResponseSize { expect, actual } => false,
+            ProtocolError::InvalidResponseSize { .. } => false,
             ProtocolError::Timeout => true,
         }
     }
@@ -192,7 +192,7 @@ impl DiagServer {
     pub fn into_kwp(&mut self) -> Option<&mut KWP2000ECU> {
         match self {
             Self::KWP2000(s) => Some(s),
-            Self::UDS(s) => None,
+            Self::UDS(_) => None,
         }
     }
 

@@ -1,4 +1,3 @@
-use std::borrow::Borrow;
 
 use common::{raf::Raf, schema::diag::{DataFormat, TableData}};
 use crate::{caesar::{CaesarError, creader}, ctf::ctf_header::CTFLanguage};
