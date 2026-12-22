@@ -556,7 +556,7 @@ impl ProtocolServer for UDSECU {
 
     fn read_errors(&self) -> ProtocolResult<Vec<DTC>> {
         // Response is list of bytes starting in 0x59, 0x02 0xFF
-        let mut response = self.run_command(UDSCommand::ReadDTCInformation as u8, &[0x02, 0xFF])?;
+        let mut response = self.run_command(UDSCommand::ReadDTCInformation.into(), &[0x02, 0xFF])?;
         response.drain(0..3); // Remove first 3 bytes
         if response.len() % 4 != 0 {
             // Message is of invalid length. Each DTC should be 3 bytes + Status byte = 4 bytes!
