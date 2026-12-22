@@ -215,7 +215,7 @@ impl JsonDiagSession {
                 })
             }
             Err(e) => {
-                eprintln!("Could not setup diag server");
+                eprintln!("Could not setup diag server: {}", e.get_text());
                 Err(SessionError::ServerError(e))
             }
         }
