@@ -86,6 +86,26 @@ pub struct PidResult<'a> {
     bounds: (f32, f32),
 }
 
+impl std::fmt::Display for PidResult<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}: {:.1} {}", self.desc, self.res, self.unit)
+    }
+}
+
+/// Formats the value of a PID of service 01 or 02, one line per value.
+/// PIDs without a decoder are shown as raw bytes.
+pub(crate) fn format_pid(pid: u8, data: &[u8]) -> Vec<String> {
+    match PID_LIST.parse_pid(pid, data) {
+        Some(PidReturnType::Number(r)) => vec![r.to_string()],
+        Some(PidReturnType::MultiNumber(rs)) => rs.iter().map(|r| r.to_string()).collect(),
+        Some(PidReturnType::String(text)) => {
+            let desc = PID_LIST.get_desc_pid(pid).map_or("", |(_, d)| d[0]);
+            vec![format!("{}: {}", desc, text)]
+        }
+        None => vec![format!("PID {:02X}: {:02X?}", pid, data)],
+    }
+}
+
 pub struct PidList {
     pids: Vec<Option<PidConvert>>,
 }
@@ -956,6 +976,21 @@ impl Service01 {
                 ObdError::CmdNotSupported,
             )))
         }
+    }
+
+    /// Reads all supported PIDs and formats their values.
+    pub fn read_all(&self, s: &ObdServer) -> Vec<String> {
+        let mut lines = Vec::new();
+        for pid in 0x01..0xFF_u8 {
+            if pid % 0x20 == 0 || self.check_service_supported(pid).is_err() {
+                continue;
+            }
+            match s.run_command(0x01, &[pid]) {
+                Ok(bytes) => lines.append(&mut format_pid(pid, &bytes[2..])),
+                Err(e) => lines.push(format!("PID {:02X}: {}", pid, e.get_text())),
+            }
+        }
+        lines
     }
 
     pub fn get_chartable_pid(&self, s: &ObdServer, pid: u8) -> OBDError<Option<PidReturnType<'_>>> {

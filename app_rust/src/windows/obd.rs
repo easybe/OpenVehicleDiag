@@ -4,13 +4,13 @@ use crate::{
         comm_api::{Capability, ComServer},
         iface::{InterfaceConfig, InterfaceType, PayloadFlag, IFACE_CFG},
         protocols::{
-            obd2::{service09::Service09Data, ObdServer},
-            DiagCfg, ProtocolServer, DTC,
+            obd2::{service04::Service04, service09::Service09Data, ObdServer},
+            DiagCfg, ProtocolServer,
         },
     },
     themes::button_coloured,
 };
-use iced::widget::{Button, Column, Row, Space, Text};
+use iced::widget::{scrollable, Button, Column, Row, Space, Text};
 use iced::{Alignment, Element, Length};
 
 #[derive(Debug, Clone)]
@@ -18,6 +18,8 @@ pub enum OBDMessage {
     InitIsoTP,
     Disconnect,
     ChooseService(u8),
+    ClearDtcs,
+    RunTest(u8),
 }
 
 #[derive(Debug, Clone)]
@@ -26,7 +28,8 @@ pub struct OBDHome {
     obd_server: Option<ObdServer>,
     in_session: bool,
     s09_data: Service09Data,
-    dtcs: Vec<DTC>,
+    lines: Vec<String>,
+    status: String,
     curr_service: u8,
 }
 
@@ -37,7 +40,8 @@ impl OBDHome {
             obd_server: None,
             in_session: false,
             s09_data: Default::default(),
-            dtcs: Vec::new(),
+            lines: Vec::new(),
+            status: String::new(),
             curr_service: 0,
         }
     }
@@ -82,26 +86,59 @@ impl OBDHome {
                 }
             }
             &OBDMessage::ChooseService(sid) => {
-                if sid == 0x03 {
-                    self.dtcs = self
-                        .obd_server
-                        .as_ref()
-                        .unwrap()
-                        .read_errors()
-                        .unwrap_or_default();
-                }
                 self.curr_service = sid; // What service UI should we be in?
+                self.status.clear();
+                self.lines = self.read_service(sid);
+            }
+            OBDMessage::ClearDtcs => {
+                if let Some(server) = &self.obd_server {
+                    self.status = match Service04::clear_dtcs(server) {
+                        Ok(()) => "Trouble codes cleared".into(),
+                        Err(e) => e.get_text(),
+                    };
+                }
+            }
+            &OBDMessage::RunTest(tid) => {
+                if let Some(server) = &self.obd_server {
+                    if let Some(s08) = server.service08() {
+                        self.status = match s08.run_test(server, tid) {
+                            Ok(()) => format!("Test {:02X} started", tid),
+                            Err(e) => e.get_text(),
+                        };
+                    }
+                }
             }
         }
         None
     }
 
+    /// Reads the data a service page shows, one line per value.
+    fn read_service(&self, sid: u8) -> Vec<String> {
+        let Some(server) = &self.obd_server else {
+            return Vec::new();
+        };
+        match sid {
+            0x01 => server.service01().map_or_else(Vec::new, |s| s.read_all(server)),
+            0x02 => server.service02().map_or_else(Vec::new, |s| s.read_frame(server)),
+            0x06 => server.service06().map_or_else(Vec::new, |s| s.read_results(server)),
+            0x03 | 0x07 | 0x0A => match server.read_dtcs(sid) {
+                Ok(dtcs) if dtcs.is_empty() => vec!["No trouble codes stored".into()],
+                Ok(dtcs) => dtcs
+                    .iter()
+                    .map(|dtc| format!("{}: {}", dtc.error, ObdServer::get_dtc_desc(dtc)))
+                    .collect(),
+                Err(e) => vec![e.get_text()],
+            },
+            _ => Vec::new(),
+        }
+    }
+
     pub fn view(&self) -> Element<'_, OBDMessage> {
         if self.in_session {
             match self.curr_service {
-                0x03 => self.create_s03_ui(),
+                0x00 => self.create_main_ui(),
                 0x09 => self.create_s09_ui(),
-                _ => self.create_main_ui(),
+                sid => self.create_service_ui(sid),
             }
         } else {
             self.create_connect_ui()
@@ -181,24 +218,74 @@ impl OBDHome {
             .into()
     }
 
-    pub fn create_s03_ui(&self) -> Element<'_, OBDMessage> {
-        let mut column = Column::new().push(title_text("Trouble codes", TitleSize::P3));
-        if self.dtcs.is_empty() {
-            column = column.push(text("No trouble codes stored", TextType::Normal));
+    pub fn create_service_ui(&self, sid: u8) -> Element<'_, OBDMessage> {
+        let title = match sid {
+            0x01 => "Sensor data",
+            0x02 => "Freeze frame data",
+            0x03 => "Stored trouble codes",
+            0x04 => "Clear trouble codes",
+            0x06 => "On-board test results",
+            0x07 => "Pending trouble codes",
+            0x08 => "Control operation",
+            _ => "Permanent trouble codes",
+        };
+        let mut column = Column::new()
+            .spacing(5)
+            .push(title_text(title, TitleSize::P3));
+
+        match sid {
+            0x01 | 0x02 | 0x06 => {
+                column = column.push(
+                    button_outlined("Refresh", ButtonType::Info)
+                        .on_press(OBDMessage::ChooseService(sid)),
+                );
+            }
+            0x04 => {
+                column = column
+                    .push(text(
+                        "Clearing also resets the readiness monitors and the freeze frame data.",
+                        TextType::Warning,
+                    ))
+                    .push(
+                        button_outlined("Clear trouble codes", ButtonType::Danger)
+                            .on_press(OBDMessage::ClearDtcs),
+                    );
+            }
+            0x08 => {
+                let tids = self
+                    .obd_server
+                    .as_ref()
+                    .and_then(|s| s.service08())
+                    .map_or(&[][..], |s| s.get_supported_tids());
+                for &tid in tids {
+                    let name = match tid {
+                        0x01 => "Evaporative system leak test".to_string(),
+                        _ => format!("Test {:02X}", tid),
+                    };
+                    column = column.push(
+                        Row::new()
+                            .spacing(10)
+                            .align_y(Alignment::Center)
+                            .push(text(&name, TextType::Normal))
+                            .push(
+                                button_outlined("Run", ButtonType::Warning)
+                                    .on_press(OBDMessage::RunTest(tid)),
+                            ),
+                    );
+                }
+            }
+            _ => {}
         }
-        for dtc in &self.dtcs {
-            column = column.push(text(
-                format!(
-                    "{} ({:?}): {}",
-                    dtc.error,
-                    dtc.state,
-                    ObdServer::get_dtc_desc(dtc)
-                )
-                .as_str(),
-                TextType::Normal,
-            ));
+
+        let mut lines = Column::new();
+        for line in &self.lines {
+            lines = lines.push(text(line, TextType::Normal));
         }
-        column.push(self.add_back_button()).into()
+        column
+            .push(scrollable(lines).height(Length::Fill))
+            .push(text(&self.status, TextType::Normal))
+            .push(self.add_back_button())
+            .into()
     }
 
     pub fn create_s09_ui(&self) -> Element<'_, OBDMessage> {

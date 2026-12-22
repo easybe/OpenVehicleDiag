@@ -52,6 +52,47 @@ pub(crate) fn get_obd_bits(src: &[u8]) -> Vec<bool> {
     res
 }
 
+/// Queries the PIDs a service supports, starting with PID 0x00 and following
+/// the chain of support PIDs (0x20, 0x40, ...). `args` follow the PID in the
+/// request, e.g. the frame number for service 02. The support PIDs themselves
+/// are left out. Returns None if the ECU rejects the first query.
+pub(crate) fn query_supported(s: &ObdServer, sid: u8, args: &[u8]) -> Option<Vec<u8>> {
+    let mut pids = Vec::new();
+    let mut base: u8 = 0x00;
+    loop {
+        let mut request = vec![base];
+        request.extend_from_slice(args);
+        let response = match s.run_command(sid, &request) {
+            Ok(response) => response,
+            Err(_) if base == 0x00 => return None,
+            Err(_) => break,
+        };
+        let bits = get_obd_bits(response.get(2 + args.len()..)?);
+        for (i, supported) in bits.iter().take(32).enumerate() {
+            let pid = base as usize + i + 1;
+            if *supported && pid % 0x20 != 0 {
+                pids.push(pid as u8);
+            }
+        }
+        if base == 0xE0 || !bits.get(31).copied().unwrap_or(false) {
+            break;
+        }
+        base += 0x20;
+    }
+    Some(pids)
+}
+
+/// Formats the two bytes of a trouble code, e.g. 0x24 0x63 as P2463.
+pub(crate) fn format_dtc(a: u8, b: u8) -> String {
+    let letter = match a >> 6 {
+        0 => 'P',
+        1 => 'C',
+        2 => 'B',
+        _ => 'U',
+    };
+    format!("{}{:02X}{:02X}", letter, a & 0x3F, b)
+}
+
 trait ObdService
 where
     Self: Sized,
@@ -187,6 +228,35 @@ impl ObdServer {
         }
     }
 
+    pub fn service01(&self) -> Option<&Service01> {
+        self.s01.as_ref()
+    }
+
+    pub fn service02(&self) -> Option<&Service02> {
+        self.s02.as_ref()
+    }
+
+    pub fn service06(&self) -> Option<&Service06> {
+        self.s06.as_ref()
+    }
+
+    pub fn service08(&self) -> Option<&Service08> {
+        self.s08.as_ref()
+    }
+
+    /// Reads the stored (03), pending (07) or permanent (0A) trouble codes.
+    pub fn read_dtcs(&self, sid: u8) -> OBDError<Vec<DTC>> {
+        let state = match sid {
+            0x03 => DTCState::Stored,
+            0x07 => DTCState::Pending,
+            _ => DTCState::Permanent,
+        };
+        let response = self.run_command(sid, &[])?;
+        let mut res = Vec::new();
+        self.decode_dtc_resp(&response[1..], state, &mut res);
+        Ok(res)
+    }
+
     /// Return type
     /// .0 - SID supported?
     /// .1 - SID ID
@@ -197,12 +267,13 @@ impl ObdServer {
         res.push((self.s02.is_some(), 0x02, "Freeze frame data".into()));
         res.push((self.s03.is_some(), 0x03, "Read DTCs".into()));
         res.push((self.s04.is_some(), 0x04, "Clear DTCs".into()));
+        // Service 05 is not used on CAN. Its results are part of service 06.
         res.push((
             self.s05.is_some(),
             0x05,
-            "O2 monitoring test results".into(),
+            "O2 monitoring test results (not on CAN)".into(),
         ));
-        res.push((self.s06.is_some(), 0x06, "test results (other)".into()));
+        res.push((self.s06.is_some(), 0x06, "On-board test results".into()));
         res.push((self.s07.is_some(), 0x07, "Show pending DTCs".into()));
         res.push((self.s08.is_some(), 0x08, "Control operation".into()));
         res.push((self.s09.is_some(), 0x09, "Vehicle Info".into()));
@@ -219,25 +290,8 @@ impl ObdServer {
         for idx in 0..num_dtcs as usize {
             let a = bytes[idx * 2 + 1];
             let b = bytes[idx * 2 + 2];
-            let char = match (a & 0b11000000) >> 6 {
-                0 => 'P',
-                1 => 'C',
-                2 => 'B',
-                _ => 'U',
-            };
-
-            let second = match (a & 0b00110000) >> 4 {
-                0 => '0',
-                1 => '1',
-                2 => '2',
-                _ => '3',
-            };
-            // STD Hex representation
-            let third = format!("{:1X}", a & 0b00001111);
-            let fourth = format!("{:02X}", b);
-
             res.push(DTC {
-                error: format!("{}{}{}{}", char, second, third, fourth),
+                error: format_dtc(a, b),
                 state: state,
                 check_engine_on: state == DTCState::Stored || state == DTCState::Permanent,
                 id: (a as u32) << 8 | b as u32,
@@ -346,10 +400,16 @@ impl ProtocolServer for ObdServer {
         if let Some(r) = Service01::init(&server) {
             server.s01 = Some(r)
         }
-        server.s03 = Some(service03::Service03);
+        server.s02 = Service02::init(&server);
+        server.s03 = Some(Service03);
+        server.s04 = Some(Service04);
+        server.s06 = Service06::init(&server);
+        server.s07 = Some(Service07);
+        server.s08 = Service08::init(&server);
         if let Some(r) = Service09::init(&server) {
             server.s09 = Some(r)
         }
+        server.s10 = Some(Service0A);
         Ok(server)
     }
 
@@ -374,22 +434,12 @@ impl ProtocolServer for ObdServer {
 
     fn read_errors(&self) -> super::ProtocolResult<Vec<super::DTC>> {
         let mut res: Vec<DTC> = Vec::new();
-        if let Ok(resp) = self.run_command(0x03, &[]) {
-            //  Stored DTCs
-            println!("S03: {:02X?}", resp);
-            self.decode_dtc_resp(&resp[1..], DTCState::Stored, &mut res);
+        for sid in [0x03, 0x07, 0x0A] {
+            if let Ok(mut dtcs) = self.read_dtcs(sid) {
+                res.append(&mut dtcs);
+            }
         }
-        if let Ok(resp) = self.run_command(0x07, &[]) {
-            // Pending DTCs
-            println!("S07: {:02X?}", resp);
-            self.decode_dtc_resp(&resp[1..], DTCState::Pending, &mut res);
-        }
-        if let Ok(resp) = self.run_command(0x0A, &[]) {
-            // Permanent DTCs
-            println!("S0A: {:02X?}", resp);
-            self.decode_dtc_resp(&resp[1..], DTCState::Permanent, &mut res);
-        }
-        return Ok(res);
+        Ok(res)
     }
 
     fn is_in_diag_session(&self) -> bool {
