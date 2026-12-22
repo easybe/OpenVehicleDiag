@@ -226,7 +226,7 @@ impl ObdServer {
                 _ => 'U',
             };
 
-            let second = match (a & 0b00001100) >> 4 {
+            let second = match (a & 0b00110000) >> 4 {
                 0 => '0',
                 1 => '1',
                 2 => '2',
