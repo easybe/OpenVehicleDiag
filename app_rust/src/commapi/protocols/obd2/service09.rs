@@ -15,6 +15,13 @@ pub struct Service09Data {
     pub ecu_name: String,
 }
 
+/// Decodes a text response such as the VIN. The bytes after the service and
+/// PID are the number of data items and the NUL-padded text.
+fn decode_string(response: &[u8]) -> String {
+    let text = response.get(3..).unwrap_or_default();
+    String::from_utf8_lossy(text).trim_end_matches('\0').to_string()
+}
+
 impl ObdService for Service09 {
     fn init(s: &ObdServer) -> Option<Self> {
         println!("Attempt init service 09!");
@@ -65,19 +72,19 @@ impl Service09 {
     pub fn get_vin(&self, s: &ObdServer) -> OBDError<String> {
         self.check_service_supported(0x02)?;
         s.run_command(0x09, &[0x02])
-            .map(|s| String::from_utf8_lossy(&s[2..]).to_string())
+            .map(|s| decode_string(&s))
     }
 
     pub fn get_ecu_name(&self, s: &ObdServer) -> OBDError<String> {
         self.check_service_supported(0x0A)?;
         s.run_command(0x09, &[0x0A])
-            .map(|s| String::from_utf8_lossy(&s[2..]).to_string())
+            .map(|s| decode_string(&s))
     }
 
     pub fn get_calibration_id(&self, s: &ObdServer) -> OBDError<String> {
         self.check_service_supported(0x04)?;
         s.run_command(0x09, &[0x04])
-            .map(|s| String::from_utf8_lossy(&s[2..]).to_string())
+            .map(|s| decode_string(&s))
     }
 
     pub fn get_calibration_verification_numbers(&self, s: &ObdServer) -> OBDError<Vec<String>> {
@@ -105,5 +112,17 @@ impl Service09 {
                 actual: raw.len() + 2,
             })
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::decode_string;
+
+    #[test]
+    fn decodes_string() {
+        assert_eq!(decode_string(b"\x49\x02\x01WV1ZZZ7HZJH000001"), "WV1ZZZ7HZJH000001");
+        assert_eq!(decode_string(b"\x49\x04\x0104L906056KD\0\0\0\0\0"), "04L906056KD");
+        assert_eq!(decode_string(b"\x49\x02"), "");
     }
 }
