@@ -1,7 +1,8 @@
 use crate::commapi::comm_api::{Capability, ComServer};
 use crate::themes::{button_outlined, text, title_text, ButtonType, TextType, TitleSize};
 use crate::windows::window::WindowMessage;
-use iced::{button, Align, Column, Element, Length, Row, Rule, Space, Text};
+use iced::widget::{rule, Column, Row, Space, Text};
+use iced::{Alignment, Element, Length};
 
 #[derive(Debug, Clone)]
 pub enum HomeMessage {}
@@ -9,19 +10,11 @@ pub enum HomeMessage {}
 #[derive(Debug, Clone)]
 pub struct Home {
     server: Box<dyn ComServer>,
-    can_state: button::State,
-    uds_state: button::State,
-    obd_state: button::State,
 }
 
 impl Home {
     pub(crate) fn new(server: Box<dyn ComServer>) -> Self {
-        let mut ret = Self {
-            server,
-            can_state: button::State::default(),
-            uds_state: button::State::default(),
-            obd_state: button::State::default(),
-        };
+        let mut ret = Self { server };
         // To guarantee everything works as it should, home screen should have NO interfaces open
         if let Err(e) = ret.server.close_can_interface() {
             eprintln!("ERROR closing CAN Interface {}", e)
@@ -37,19 +30,19 @@ impl Home {
         None
     }
 
-    pub fn view(&mut self) -> Element<'_, WindowMessage> {
+    pub fn view(&self) -> Element<'_, WindowMessage> {
         let cap = self.server.get_capabilities();
         let contents = Column::new()
             .padding(10)
             .spacing(10)
-            .align_items(Align::Center)
+            .align_x(Alignment::Center)
             .push(title_text("Welcome to OpenVehicleDiag", TitleSize::P1))
             .push(text(
                 format!("Version {}", env!("CARGO_PKG_VERSION")).as_str(),
                 TextType::Normal,
             ))
             // Render contents of info panel
-            .push(Rule::horizontal(8))
+            .push(rule::horizontal(8))
             .push(title_text("Adapter Info:", TitleSize::P3))
             .push(text(
                 format!("Hardware API: {}", self.server.get_api()).as_str(),
@@ -95,7 +88,7 @@ impl Home {
                             .push(Home::gen_cap_contents(cap.supports_iso9141()))
                             .push(Home::gen_cap_contents(cap.supports_iso14230())),
                     )
-                    .push(Space::with_width(Length::Units(50)))
+                    .push(Space::new().width(Length::Fixed(50.0)))
                     .push(
                         Column::new()
                             .push(text("J1850PWM", TextType::Normal))
@@ -111,23 +104,19 @@ impl Home {
             )
             .push(
                 Column::new()
-                    .align_items(Align::Center)
+                    .align_x(Alignment::Center)
                     .spacing(5)
                     .push(Text::new("Tools"))
                     .push(
-                        button_outlined(&mut self.can_state, "CAN Analyzer", ButtonType::Primary)
+                        button_outlined("CAN Analyzer", ButtonType::Primary)
                             .on_press(WindowMessage::GoCanTracer),
                     )
                     .push(
-                        button_outlined(
-                            &mut self.uds_state,
-                            "Diagnostic Scanner",
-                            ButtonType::Primary,
-                        )
-                        .on_press(WindowMessage::GoUDS),
+                        button_outlined("Diagnostic Scanner", ButtonType::Primary)
+                            .on_press(WindowMessage::GoUDS),
                     )
                     .push(
-                        button_outlined(&mut self.obd_state, "OBD Tools", ButtonType::Primary)
+                        button_outlined("OBD Tools", ButtonType::Primary)
                             .on_press(WindowMessage::GoOBD),
                     )
             );

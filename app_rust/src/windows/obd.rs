@@ -10,7 +10,8 @@ use crate::{
     },
     themes::button_coloured,
 };
-use iced::{button, Align, Button, Column, Element, Length, Row, Space, Text};
+use iced::widget::{Button, Column, Row, Space, Text};
+use iced::{Alignment, Element, Length};
 
 #[derive(Debug, Clone)]
 pub enum OBDMessage {
@@ -22,26 +23,20 @@ pub enum OBDMessage {
 #[derive(Debug, Clone)]
 pub struct OBDHome {
     server: Box<dyn ComServer>,
-    kline_state: button::State,
-    can_state: button::State,
     obd_server: Option<ObdServer>,
     in_session: bool,
     s09_data: Service09Data,
     curr_service: u8,
-    service_btn_states: [button::State; 10],
 }
 
 impl OBDHome {
     pub(crate) fn new(server: Box<dyn ComServer>) -> Self {
         Self {
             server,
-            kline_state: Default::default(),
-            can_state: Default::default(),
             obd_server: None,
             in_session: false,
             s09_data: Default::default(),
             curr_service: 0,
-            service_btn_states: [button::State::default(); 10],
         }
     }
 
@@ -102,7 +97,7 @@ impl OBDHome {
         None
     }
 
-    pub fn view(&mut self) -> Element<'_, OBDMessage> {
+    pub fn view(&self) -> Element<'_, OBDMessage> {
         if self.in_session {
             match self.curr_service {
                 0x09 => self.create_s09_ui(),
@@ -113,18 +108,17 @@ impl OBDHome {
         }
     }
 
-    pub fn create_main_ui(&mut self) -> Element<'_, OBDMessage> {
+    pub fn create_main_ui(&self) -> Element<'_, OBDMessage> {
         let mut row = Column::new()
             .padding(10)
             .spacing(10)
-            .align_items(Align::Center);
+            .align_x(Alignment::Center);
 
         let mut support_list = self.obd_server.as_ref().unwrap().get_supported_services();
         support_list.sort_by(|x, y| y.0.partial_cmp(&x.0).unwrap());
 
-        for (idx, state) in self.service_btn_states.iter_mut().enumerate() {
-            let (supported, pos, name) = &support_list[idx];
-            let mut btn = button_outlined(state, &name, ButtonType::Info);
+        for (supported, pos, name) in support_list.iter().take(10) {
+            let mut btn = button_outlined(name, ButtonType::Info);
             if supported == &true {
                 btn = btn.on_press(OBDMessage::ChooseService(*pos as u8))
             }
@@ -136,28 +130,18 @@ impl OBDHome {
             .spacing(10)
             .push(title_text("OBD Diagnostics", TitleSize::P2))
             .push(
-                button_outlined(&mut self.can_state, "Disconnect", ButtonType::Primary)
-                    .on_press(OBDMessage::Disconnect),
+                button_outlined("Disconnect", ButtonType::Primary).on_press(OBDMessage::Disconnect),
             )
             .push(row)
             .into()
     }
 
-    pub fn create_connect_ui(&mut self) -> Element<'_, OBDMessage> {
-        let obd_btn = button_outlined(
-            &mut self.kline_state,
-            "K-Line not implemented",
-            ButtonType::Danger,
-        ); // TODO Add K-LINE OBD
+    pub fn create_connect_ui(&self) -> Element<'_, OBDMessage> {
+        let obd_btn = button_outlined("K-Line not implemented", ButtonType::Danger); // TODO Add K-LINE OBD
         let can_btn = match self.server.get_capabilities().supports_iso15765() {
-            Capability::Yes => {
-                button_outlined(&mut self.can_state, "OBD over CANBUS", ButtonType::Danger)
-                    .on_press(OBDMessage::InitIsoTP)
-            }
-            _ => Button::new(
-                &mut self.can_state,
-                Text::new("No CANBUS Support on adapter"),
-            ),
+            Capability::Yes => button_outlined("OBD over CANBUS", ButtonType::Danger)
+                .on_press(OBDMessage::InitIsoTP),
+            _ => Button::new(Text::new("No CANBUS Support on adapter")),
         };
 
         let mut btn_row = Row::new().padding(10).spacing(10);
@@ -183,7 +167,7 @@ impl OBDHome {
                     TextType::Warning,
                 ))
                 .push(btn_row)
-                .align_items(Align::Center)
+                .align_x(Alignment::Center)
                 .into();
         }
 
@@ -191,13 +175,13 @@ impl OBDHome {
             .padding(10)
             .spacing(10)
             .push(title_text("OBD Diagnostics", TitleSize::P2))
-            .push(Space::with_height(Length::Units(10)))
+            .push(Space::new().height(Length::Fixed(10.0)))
             .push(btn_row)
-            .align_items(Align::Center)
+            .align_x(Alignment::Center)
             .into()
     }
 
-    pub fn create_s09_ui(&mut self) -> Element<'_, OBDMessage> {
+    pub fn create_s09_ui(&self) -> Element<'_, OBDMessage> {
         Column::new()
             .push(title_text("Vehicle information", TitleSize::P3))
             .push(text(
@@ -220,13 +204,9 @@ impl OBDHome {
             .into()
     }
 
-    pub fn add_back_button(&mut self) -> Element<'_, OBDMessage> {
-        button_coloured(
-            &mut self.service_btn_states[0],
-            "Go back",
-            ButtonType::Primary,
-        )
-        .on_press(OBDMessage::ChooseService(0))
-        .into()
+    pub fn add_back_button(&self) -> Element<'_, OBDMessage> {
+        button_coloured("Go back", ButtonType::Primary)
+            .on_press(OBDMessage::ChooseService(0))
+            .into()
     }
 }

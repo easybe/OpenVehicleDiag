@@ -8,7 +8,8 @@ use common::schema::{
     ConType, Connection, OvdECU,
 };
 use core::panic;
-use iced::{time, Align, Column, Length, Row, Subscription};
+use iced::widget::{Column, Row, Space};
+use iced::{time, Alignment, Length, Subscription};
 use std::{cell::RefCell, time::Instant, vec};
 
 use crate::{
@@ -91,9 +92,6 @@ pub struct JsonDiagSession {
     looping_text: String,
     looping_service: Option<ServiceRef>, // Allow only read-only services to be loop read
     logged_dtcs: Vec<DisplayableDTC>,    // DTCs stored on ECU,
-    btn1: iced::button::State,
-    btn2: iced::button::State,
-    btn3: iced::button::State,
     page_state: TargetPage,
     tables: Vec<Table>,
 }
@@ -209,9 +207,6 @@ impl JsonDiagSession {
                         actuation_functions,
                     ),
                     log_view: LogView::new(),
-                    btn1: iced::button::State::default(),
-                    btn2: iced::button::State::default(),
-                    btn3: iced::button::State::default(),
                     looping_service: None,
                     looping_text: String::new(),
                     logged_dtcs: Vec::new(),
@@ -228,15 +223,15 @@ impl JsonDiagSession {
 }
 
 impl JsonDiagSession {
-    pub fn draw_main_ui(&mut self) -> iced::Element<'_, JsonDiagSessionMsg> {
+    pub fn draw_main_ui(&self) -> iced::Element<'_, JsonDiagSessionMsg> {
         let mut btn_view = Column::new()
             .push(
-                button_outlined(&mut self.btn1, "ECU Information", ButtonType::Primary)
+                button_outlined("ECU Information", ButtonType::Primary)
                     .on_press(JsonDiagSessionMsg::ReadInfo),
             )
             .width(Length::FillPortion(1))
             .push(
-                button_outlined(&mut self.btn2, "Read errors", ButtonType::Primary)
+                button_outlined("Read errors", ButtonType::Primary)
                     .on_press(JsonDiagSessionMsg::ReadErrors),
             )
             .width(Length::FillPortion(1));
@@ -249,7 +244,7 @@ impl JsonDiagSession {
             btn_view = btn_view.push(text(&self.looping_text, TextType::Normal).size(14));
         }
         Column::new()
-            .align_items(Align::Center)
+            .align_x(Alignment::Center)
             .spacing(8)
             .padding(8)
             .push(title_text(
@@ -277,26 +272,26 @@ impl JsonDiagSession {
             ).into()
     }
 
-    pub fn draw_error_ui(&mut self) -> iced::Element<'_, JsonDiagSessionMsg> {
+    pub fn draw_error_ui(&self) -> iced::Element<'_, JsonDiagSessionMsg> {
         // Create a table of errors
         // Top row (Clear + back button)
 
         let mut content = Column::new()
             .padding(8)
             .spacing(8)
-            .align_items(Align::Center);
+            .align_x(Alignment::Center);
 
         let header = Row::new()
             .padding(8)
             .spacing(8)
-            .align_items(Align::Center)
+            .align_y(Alignment::Center)
             .push(title_text("ECU Error view", crate::themes::TitleSize::P3));
 
         // Clear btn
-        let read_btn = button_outlined(&mut self.btn1, "Read errors", ButtonType::Primary)
+        let read_btn = button_outlined("Read errors", ButtonType::Primary)
             .on_press(JsonDiagSessionMsg::ReadErrors);
 
-        let mut clear_btn = button_outlined(&mut self.btn2, "Clear errors", ButtonType::Primary);
+        let mut clear_btn = button_outlined("Clear errors", ButtonType::Primary);
         if self.logged_dtcs.len() > 0 {
             clear_btn = clear_btn.on_press(JsonDiagSessionMsg::ClearErrors);
         };
@@ -306,9 +301,9 @@ impl JsonDiagSession {
             .spacing(8)
             .push(read_btn)
             .push(clear_btn)
-            .push(iced::Space::with_width(Length::Fill))
+            .push(Space::new().width(Length::Fill))
             .push(
-                button_outlined(&mut self.btn3, "Back", ButtonType::Primary)
+                button_outlined("Back", ButtonType::Primary)
                     .on_press(JsonDiagSessionMsg::Navigate(TargetPage::Main)),
             );
 
@@ -318,9 +313,9 @@ impl JsonDiagSession {
         content = content.push(btn_row);
 
         if self.logged_dtcs.len() > 0 {
-            content = content.align_items(Align::Start);
+            content = content.align_x(Alignment::Start);
 
-            for (id, table) in self.tables.iter_mut().enumerate() {
+            for (id, table) in self.tables.iter().enumerate() {
                 match id {
                     TABLE_DTC => {
                         content = content.push(
@@ -350,24 +345,24 @@ impl JsonDiagSession {
         }
     }
 
-    pub fn draw_info_ui(&mut self) -> iced::Element<'_, JsonDiagSessionMsg> {
+    pub fn draw_info_ui(&self) -> iced::Element<'_, JsonDiagSessionMsg> {
         let content = Column::new()
             .padding(8)
             .spacing(8)
-            .align_items(Align::Center);
+            .align_x(Alignment::Center);
 
         let header = Row::new()
             .padding(8)
             .spacing(8)
-            .align_items(Align::Center)
+            .align_y(Alignment::Center)
             .push(title_text("ECU Info view", crate::themes::TitleSize::P3));
 
         let btn_row = Row::new()
             .padding(8)
             .spacing(8)
-            .push(iced::Space::with_width(Length::Fill))
+            .push(Space::new().width(Length::Fill))
             .push(
-                button_outlined(&mut self.btn1, "Back", ButtonType::Primary)
+                button_outlined("Back", ButtonType::Primary)
                     .on_press(JsonDiagSessionMsg::Navigate(TargetPage::Main)),
             );
 
@@ -385,7 +380,7 @@ impl JsonDiagSession {
 
 impl SessionTrait for JsonDiagSession {
     type Msg = JsonDiagSessionMsg;
-    fn view(&mut self) -> iced::Element<'_, Self::Msg> {
+    fn view(&self) -> iced::Element<'_, Self::Msg> {
         match self.page_state {
             TargetPage::Main => self.draw_main_ui(),
             TargetPage::Error => self.draw_error_ui(),
@@ -689,21 +684,13 @@ pub struct ServiceSelector {
 
     query_string: String,
 
-    r_btn: iced::button::State,
-    w_btn: iced::button::State,
-    a_btn: iced::button::State,
-    execb: iced::button::State,
-    l_btn: iced::button::State,
     is_loop: bool,
     args: Vec<u8>,
-
-    s_bar: iced::text_input::State,
 
     input_require: bool,
     can_execute: bool,
 
     selected_service: Option<ServiceRef>,
-    picker: iced::pick_list::State<ServiceRef>,
 
     view_selection: [bool; 3], // Read, Write, Actuation
 }
@@ -722,13 +709,6 @@ impl ServiceSelector {
             write_services: w,
             actuation_services: a,
             query_string: String::new(),
-            r_btn: Default::default(),
-            w_btn: Default::default(),
-            a_btn: Default::default(),
-            s_bar: Default::default(),
-            picker: Default::default(),
-            execb: Default::default(),
-            l_btn: Default::default(),
             args: Vec::new(),
             selected_service: None,
             view_selection: [true, false, false], // Read is default view
@@ -739,24 +719,23 @@ impl ServiceSelector {
         }
     }
 
-    pub fn view(&mut self) -> iced::Element<'_, SelectorMsg> {
+    pub fn view(&self) -> iced::Element<'_, SelectorMsg> {
         let r_btn = match self.view_selection[0] {
-            false => button_outlined(&mut self.r_btn, "Read", ButtonType::Info),
-            true => button_coloured(&mut self.r_btn, "Read", ButtonType::Info),
+            false => button_outlined("Read", ButtonType::Info),
+            true => button_coloured("Read", ButtonType::Info),
         };
 
         let w_btn = match self.view_selection[1] {
-            false => button_outlined(&mut self.w_btn, "Write", ButtonType::Info),
-            true => button_coloured(&mut self.w_btn, "Write", ButtonType::Info),
+            false => button_outlined("Write", ButtonType::Info),
+            true => button_coloured("Write", ButtonType::Info),
         };
 
         let a_btn = match self.view_selection[2] {
-            false => button_outlined(&mut self.a_btn, "Actuate", ButtonType::Info),
-            true => button_coloured(&mut self.a_btn, "Actuate", ButtonType::Info),
+            false => button_outlined("Actuate", ButtonType::Info),
+            true => button_coloured("Actuate", ButtonType::Info),
         };
 
         let search_bar = text_input(
-            &mut self.s_bar,
             "Search for function",
             self.query_string.as_str(),
             SelectorMsg::Search,
@@ -798,8 +777,7 @@ impl ServiceSelector {
                     TextType::Normal,
                 ))
                 .push(picklist(
-                    &mut self.picker,
-                    &self.shown_services,
+                    self.shown_services.as_slice(),
                     self.selected_service.clone(),
                     SelectorMsg::PickService,
                 ))
@@ -831,7 +809,6 @@ impl ServiceSelector {
                     };
                     content_view = content_view.push(
                         button_coloured(
-                            &mut self.execb,
                             format!("{}{}", text, curr_service.inner.borrow().name).as_str(),
                             ButtonType::Danger,
                         )
@@ -841,14 +818,14 @@ impl ServiceSelector {
                 if self.can_execute == self.view_selection[0] {
                     // Show the graph button
                     content_view = content_view.push(
-                        button_coloured(&mut self.l_btn, "Begin graphing", ButtonType::Info)
+                        button_coloured("Begin graphing", ButtonType::Info)
                             .on_press(SelectorMsg::BeginLoopService),
                     )
                 }
             } else {
                 // Stop the loop
                 content_view = content_view.push(
-                    button_coloured(&mut self.l_btn, "Stop graphing", ButtonType::Info)
+                    button_coloured("Stop graphing", ButtonType::Info)
                         .on_press(SelectorMsg::StopLoopService),
                 )
             }

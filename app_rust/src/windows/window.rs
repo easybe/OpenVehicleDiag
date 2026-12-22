@@ -8,10 +8,8 @@ use crate::{
     commapi::comm_api::{Capability, ComServer, ComServerError},
     themes,
 };
-use iced::{
-    button, executor, time, Align, Application, Clipboard, Column, Command, Container, Element,
-    Length, Row, Rule, Space, Subscription, Text,
-};
+use iced::widget::{rule, Column, Container, Row, Space, Text};
+use iced::{time, Alignment, Element, Length, Subscription, Task, Theme};
 use std::fmt::Debug;
 
 use super::diag_home::DiagHome;
@@ -56,7 +54,7 @@ pub enum WindowStateName {
 }
 
 impl<'a> WindowState {
-    fn view(&mut self) -> Element<'_, WindowMessage> {
+    fn view(&self) -> Element<'_, WindowMessage> {
         match self {
             Self::Launcher(launcher) => launcher.view().map(WindowMessage::Launcher),
             Self::Home(home) => home.view(),
@@ -126,30 +124,19 @@ pub struct MainWindow {
     server: Option<Box<dyn ComServer>>,
     voltage: f32,
     poll_voltage: bool,
-    back_btn_state: button::State,
-    theme_toggle: button::State,
 }
 
-impl Application for MainWindow {
-    type Executor = executor::Default;
-    type Message = WindowMessage;
-    type Flags = ();
-
-    fn new(_flags: Self::Flags) -> (Self, Command<Self::Message>) {
-        (
-            Self {
-                state: WindowState::Launcher(Launcher::new()),
-                server: None,
-                voltage: 0.0,
-                poll_voltage: false,
-                back_btn_state: button::State::default(),
-                theme_toggle: button::State::default(),
-            },
-            Command::none(),
-        )
+impl MainWindow {
+    pub fn new() -> Self {
+        Self {
+            state: WindowState::Launcher(Launcher::new()),
+            server: None,
+            voltage: 0.0,
+            poll_voltage: false,
+        }
     }
 
-    fn title(&self) -> String {
+    pub fn title(&self) -> String {
         match &self.state {
             WindowState::Launcher { .. } => "OpenVehicleDiag launcher".into(),
             WindowState::Home { .. } => format!(
@@ -165,11 +152,14 @@ impl Application for MainWindow {
         }
     }
 
-    fn update(
-        &mut self,
-        message: Self::Message,
-        _clipboard: &mut Clipboard,
-    ) -> Command<WindowMessage> {
+    pub fn theme(&self) -> Theme {
+        match themes::get_theme() {
+            themes::Style::Light => Theme::Light,
+            themes::Style::Dark => Theme::Dark,
+        }
+    }
+
+    pub fn update(&mut self, message: WindowMessage) -> Task<WindowMessage> {
         match message {
             WindowMessage::StatusUpdate => {
                 // On request for battery voltage reading, try to read from the adapter, but it might timeout
@@ -196,10 +186,10 @@ impl Application for MainWindow {
             WindowMessage::ToggleTheme => toggle_theme(),
             _ => return self.update_children(&message),
         }
-        Command::none()
+        Task::none()
     }
 
-    fn subscription(&self) -> Subscription<Self::Message> {
+    pub fn subscription(&self) -> Subscription<WindowMessage> {
         if let WindowState::Launcher { .. } = self.state {
             Subscription::none()
         } else {
@@ -220,7 +210,7 @@ impl Application for MainWindow {
         }
     }
 
-    fn view(&mut self) -> Element<'_, Self::Message> {
+    pub fn view(&self) -> Element<'_, WindowMessage> {
         // If not in launcher mode we should draw the bottom status bar as well
         return if let WindowState::Launcher { .. } = self.state {
             self.state.view()
@@ -255,39 +245,34 @@ impl Application for MainWindow {
                         .spacing(5)
                         .push(Text::new("Status: "))
                         .push(t)
-                        .align_items(Align::Center),
+                        .align_y(Alignment::Center),
                 )
-                .push(Space::with_width(Length::Units(50)))
+                .push(Space::new().width(50))
                 .push(
                     Row::new()
                         .spacing(5)
                         .push(Text::new("Battery voltage: "))
                         .push(v),
                 )
-                .push(Space::with_width(Length::Fill));
+                .push(Space::new().width(Length::Fill));
 
             let mut btn_row = Row::new().spacing(5).push(
-                button_coloured(
-                    &mut self.theme_toggle,
-                    "Toggle theme",
-                    ButtonType::Secondary,
-                )
-                .on_press(WindowMessage::ToggleTheme),
+                button_coloured("Toggle theme", ButtonType::Secondary)
+                    .on_press(WindowMessage::ToggleTheme),
             );
 
             if page_name != &WindowStateName::Home {
-                let mut home_btn =
-                    button_coloured(&mut self.back_btn_state, "Go home", ButtonType::Warning);
+                let mut home_btn = button_coloured("Go home", ButtonType::Warning);
                 if get_home() {
                     home_btn = home_btn.on_press(WindowMessage::GoHome);
                 }
                 btn_row = btn_row.push(home_btn)
             }
-            s_bar = s_bar.push(btn_row).height(Length::Units(50));
+            s_bar = s_bar.push(btn_row).height(50);
 
             let mut c: Element<_> = Column::new()
                 .push(view_contents)
-                .push(Rule::horizontal(1))
+                .push(rule::horizontal(1))
                 .push(s_bar)
                 .into();
             if themes::is_debug() {
@@ -296,10 +281,8 @@ impl Application for MainWindow {
             container(c).height(Length::Fill).width(Length::Fill).into()
         };
     }
-}
 
-impl MainWindow {
-    fn update_children(&mut self, message: &WindowMessage) -> Command<WindowMessage> {
+    fn update_children(&mut self, message: &WindowMessage) -> Task<WindowMessage> {
         // Special case handling
         if let Some(state) = self.state.update(message) {
             match state {
@@ -317,12 +300,12 @@ impl MainWindow {
                         self.voltage = 12.0; // This is to allow scans which measure battery to occur
                     }
                     self.state = WindowState::Home(Home::new(srv));
-                    Command::none()
+                    Task::none()
                 }
-                _ => Command::perform(async move { state.clone() }, |x| x),
+                _ => Task::done(state),
             }
         } else {
-            Command::none()
+            Task::none()
         }
     }
 }

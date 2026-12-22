@@ -37,7 +37,7 @@ impl CustomDiagSession {
 impl SessionTrait for CustomDiagSession {
     type Msg = CustomDiagSessionMsg;
 
-    fn view(&mut self) -> iced::Element<'_, Self::Msg> {
+    fn view(&self) -> iced::Element<'_, Self::Msg> {
         todo!()
     }
 

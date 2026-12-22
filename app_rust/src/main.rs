@@ -3,7 +3,6 @@ use backtrace;
 
 use dialog::DialogBox;
 use display_info::DisplayInfo;
-use iced::{Application, Settings};
 mod cli_tests;
 mod commapi;
 mod passthru;
@@ -11,7 +10,7 @@ mod themes;
 mod widgets;
 mod windows;
 
-use iced::window::Icon;
+use iced::{window, Font, Size};
 use image::ImageFormat;
 use themes::images::TRAY_ICON;
 use windows::window::MainWindow;
@@ -37,21 +36,24 @@ fn get_screen_size() -> Option<(u32, u32)> {
 }
 
 fn main() -> iced::Result {
-    let mut launcher_settings = Settings::default();
+    let mut window_settings = window::Settings::default();
     // The screen size includes the menu bar, the task bar and the title bar of
     // the window. These are left out with a margin.
     let (max_width, max_height) = get_screen_size()
         .map(|(width, height)| (width * 85 / 100, height * 85 / 100))
         .unwrap_or((WIN_WIDTH, WIN_HEIGHT));
-    launcher_settings.window.size = (WIN_WIDTH.min(max_width), WIN_HEIGHT.min(max_height));
-    launcher_settings.window.min_size = Some((
-        MIN_WIN_WIDTH.min(max_width),
-        MIN_WIN_HEIGHT.min(max_height),
+    window_settings.size = Size::new(
+        WIN_WIDTH.min(max_width) as f32,
+        WIN_HEIGHT.min(max_height) as f32,
+    );
+    window_settings.min_size = Some(Size::new(
+        MIN_WIN_WIDTH.min(max_width) as f32,
+        MIN_WIN_HEIGHT.min(max_height) as f32,
     ));
 
     if let Ok(img) = image::load_from_memory_with_format(TRAY_ICON, ImageFormat::Png) {
-        launcher_settings.window.icon =
-            Icon::from_rgba(img.clone().into_bytes(), img.width(), img.height()).ok()
+        window_settings.icon =
+            window::icon::from_rgba(img.to_rgba8().into_raw(), img.width(), img.height()).ok()
     }
 
     let args = std::env::args();
@@ -81,5 +83,13 @@ fn main() -> iced::Result {
             .show();
     }));
 
-    MainWindow::run(launcher_settings)
+    iced::application(MainWindow::new, MainWindow::update, MainWindow::view)
+        .title(MainWindow::title)
+        .subscription(MainWindow::subscription)
+        .theme(MainWindow::theme)
+        // The default sans-serif font is Open Sans. Without it, cosmic-text
+        // may fall back to a symbol font and no text is shown.
+        .default_font(Font::with_name("Fira Sans"))
+        .window(window_settings)
+        .run()
 }

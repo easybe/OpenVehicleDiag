@@ -1,7 +1,8 @@
 use std::{fs::File, io::Read};
 
 use common::schema::OvdECU;
-use iced::{Align, Column, Element, Length, Row, Subscription};
+use iced::widget::{Column, Row};
+use iced::{Alignment, Element, Length, Subscription};
 
 use crate::{
     commapi::comm_api::{ComServer, ISO15765Config},
@@ -38,13 +39,8 @@ pub enum DiagManualMessage {
 pub struct DiagManual {
     server: Box<dyn ComServer>,
     car: Option<VehicleECUList>,
-    btn_state: iced::button::State,
-    pick_state: iced::pick_list::State<ECUDiagSettings>,
     status: String,
     curr_ecu: Option<ECUDiagSettings>,
-    uds_btn_state: iced::button::State,
-    kwp_btn_state: iced::button::State,
-    custom_btn_state: iced::button::State,
     session: Option<DiagSession>,
 
     // Input for custom session!
@@ -52,15 +48,6 @@ pub struct DiagManual {
     str_recv_id: String,
     str_bs: String,
     str_sep: String,
-
-    input_send_id: iced::text_input::State,
-    input_recv_id: iced::text_input::State,
-    input_bs: iced::text_input::State,
-    input_sep: iced::text_input::State,
-
-    uds_btn_state_2: iced::button::State,
-    kwp_btn_state_2: iced::button::State,
-    custom_btn_state_2: iced::button::State,
 }
 
 impl DiagManual {
@@ -68,25 +55,13 @@ impl DiagManual {
         Self {
             server,
             car: None,
-            btn_state: Default::default(),
-            pick_state: Default::default(),
             status: "".into(),
             curr_ecu: None,
-            uds_btn_state: Default::default(),
-            kwp_btn_state: Default::default(),
-            custom_btn_state: Default::default(),
             session: None,
             str_send_id: Default::default(),
             str_recv_id: Default::default(),
             str_bs: Default::default(),
             str_sep: Default::default(),
-            input_send_id: Default::default(),
-            input_recv_id: Default::default(),
-            input_bs: Default::default(),
-            input_sep: Default::default(),
-            uds_btn_state_2: Default::default(),
-            kwp_btn_state_2: Default::default(),
-            custom_btn_state_2: Default::default(),
         }
     }
 
@@ -298,14 +273,14 @@ impl DiagManual {
         }
     }
 
-    pub fn view(&mut self) -> Element<'_, DiagManualMessage> {
-        if let Some(ref mut session) = self.session {
+    pub fn view(&self) -> Element<'_, DiagManualMessage> {
+        if let Some(ref session) = self.session {
             return session.view().map(DiagManualMessage::Session);
         }
         let mut view = Column::new()
             .padding(20)
             .spacing(20)
-            .align_items(Align::Center)
+            .align_x(Alignment::Center)
             .width(Length::Fill)
             .push(title_text(
                 "Load a save file or ECU JSON file to get started",
@@ -313,12 +288,8 @@ impl DiagManual {
             ));
 
         view = view.push(
-            button_outlined(
-                &mut self.btn_state,
-                "Load save / ECU JSON file",
-                ButtonType::Success,
-            )
-            .on_press(DiagManualMessage::LaunchFileBrowser),
+            button_outlined("Load save / ECU JSON file", ButtonType::Success)
+                .on_press(DiagManualMessage::LaunchFileBrowser),
         );
 
         if let Some(car) = &self.car {
@@ -332,7 +303,6 @@ impl DiagManual {
             ));
 
             view = view.push(picklist(
-                &mut self.pick_state,
                 car.ecu_list.clone(),
                 self.curr_ecu.clone(),
                 DiagManualMessage::PickECU,
@@ -345,8 +315,7 @@ impl DiagManual {
                     "KWP2000 not supported"
                 };
                 let mut kwp_btn =
-                    button_outlined(&mut self.kwp_btn_state, kwp_text, ButtonType::Primary)
-                        .width(Length::Units(250));
+                    button_outlined(kwp_text, ButtonType::Primary).width(Length::Fixed(250.0));
                 if ecu.kwp_support {
                     kwp_btn = kwp_btn.on_press(DiagManualMessage::LaunchKWP);
                 }
@@ -357,19 +326,14 @@ impl DiagManual {
                     "UDS not supported"
                 };
                 let mut uds_btn =
-                    button_outlined(&mut self.uds_btn_state, uds_text, ButtonType::Primary)
-                        .width(Length::Units(250));
+                    button_outlined(uds_text, ButtonType::Primary).width(Length::Fixed(250.0));
                 if ecu.uds_support {
                     uds_btn = uds_btn.on_press(DiagManualMessage::LaunchUDS);
                 }
 
-                let custom_btn = button_outlined(
-                    &mut self.custom_btn_state,
-                    "Launch Custom session",
-                    ButtonType::Warning,
-                )
-                .on_press(DiagManualMessage::LaunchCustom)
-                .width(Length::Units(250));
+                let custom_btn = button_outlined("Launch Custom session", ButtonType::Warning)
+                    .on_press(DiagManualMessage::LaunchCustom)
+                    .width(Length::Fixed(250.0));
 
                 view = view.push(
                     Row::new()
@@ -390,14 +354,13 @@ impl DiagManual {
                 .padding(5)
                 .spacing(5)
                 .width(Length::Fill)
-                .align_items(Align::Center) // Row entry for user input
+                .align_y(Alignment::Center) // Row entry for user input
                 .push(
                     Column::new()
                         .spacing(2)
                         .width(Length::FillPortion(1)) // First input column
                         .push(text("Send (FC) ID", TextType::Normal))
                         .push(text_input(
-                            &mut self.input_send_id,
                             "Enter send ID (Hex)",
                             &self.str_send_id,
                             DiagManualMessage::SendIDEnter,
@@ -409,7 +372,6 @@ impl DiagManual {
                         .width(Length::FillPortion(1)) // Second input column
                         .push(text("Receive ID", TextType::Normal))
                         .push(text_input(
-                            &mut self.input_recv_id,
                             "Enter receive ID (Hex)",
                             &self.str_recv_id,
                             DiagManualMessage::RecvIDEnter,
@@ -421,7 +383,6 @@ impl DiagManual {
                         .width(Length::FillPortion(1)) // Third input column
                         .push(text("Separation time (ms)", TextType::Normal))
                         .push(text_input(
-                            &mut self.input_sep,
                             "Enter separation time",
                             &self.str_sep,
                             DiagManualMessage::SepEnter,
@@ -433,7 +394,6 @@ impl DiagManual {
                         .width(Length::FillPortion(1)) // Fourth input column
                         .push(text("Block size", TextType::Normal))
                         .push(text_input(
-                            &mut self.input_bs,
                             "Enter block size",
                             &self.str_bs,
                             DiagManualMessage::BsEnter,
@@ -448,32 +408,20 @@ impl DiagManual {
 
         let can_launch = send.is_some() && recv.is_some() && bs.is_some() && sep.is_some();
 
-        let mut kwp_btn_2 = button_outlined(
-            &mut self.kwp_btn_state_2,
-            "Launch KWP2000 session",
-            ButtonType::Primary,
-        )
-        .width(Length::Units(250));
+        let mut kwp_btn_2 = button_outlined("Launch KWP2000 session", ButtonType::Primary)
+            .width(Length::Fixed(250.0));
         if can_launch {
             kwp_btn_2 = kwp_btn_2.on_press(DiagManualMessage::LaunchKWPCustom);
         }
 
-        let mut uds_btn_2 = button_outlined(
-            &mut self.uds_btn_state_2,
-            "Launch UDS session",
-            ButtonType::Primary,
-        )
-        .width(Length::Units(250));
+        let mut uds_btn_2 =
+            button_outlined("Launch UDS session", ButtonType::Primary).width(Length::Fixed(250.0));
         if can_launch {
             uds_btn_2 = uds_btn_2.on_press(DiagManualMessage::LaunchUDSCustom);
         }
 
-        let mut cust_btn_2 = button_outlined(
-            &mut self.custom_btn_state_2,
-            "Launch Custom session",
-            ButtonType::Primary,
-        )
-        .width(Length::Units(250));
+        let mut cust_btn_2 = button_outlined("Launch Custom session", ButtonType::Primary)
+            .width(Length::Fixed(250.0));
         if can_launch {
             cust_btn_2 = cust_btn_2.on_press(DiagManualMessage::LaunchCustomCustom);
         }

@@ -1,4 +1,5 @@
-use iced::{scrollable, Column, Element, Length, Row, Scrollable};
+use iced::widget::{Column, Container, Row, Scrollable};
+use iced::{Element, Length};
 
 use crate::themes::{button_table, text, ButtonType, TextType};
 
@@ -9,7 +10,6 @@ pub struct TableMsg(pub usize, pub usize);
 struct Position {
     x: usize,
     y: usize,
-    state: iced::button::State,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -19,7 +19,6 @@ pub struct Table {
     states: Vec<Position>,
     selectable: bool,
     max_height: usize,
-    scroll_sate: scrollable::State,
     default_text: String,
     selected_row: usize,
     widths: Vec<u16>,
@@ -41,7 +40,6 @@ impl Table {
                 states: Vec::new(),
                 selectable: false,
                 max_height,
-                scroll_sate: scrollable::State::default(),
                 default_text: "No data".into(),
                 selected_row: 0,
                 widths,
@@ -62,11 +60,7 @@ impl Table {
 
         for (x, s) in tmp_matrix.iter().enumerate() {
             for (y, _) in s.iter().enumerate() {
-                states.push(Position {
-                    x,
-                    y,
-                    state: iced::button::State::default(),
-                })
+                states.push(Position { x, y })
             }
         }
 
@@ -76,7 +70,6 @@ impl Table {
             states: states,
             selectable,
             max_height,
-            scroll_sate: scrollable::State::default(),
             default_text: "No data".into(),
             selected_row: 0,
             widths,
@@ -89,20 +82,18 @@ impl Table {
         }
     }
 
-    pub fn view(&mut self) -> Element<'_, TableMsg> {
+    pub fn view(&self) -> Element<'_, TableMsg> {
         if self.header_row.is_empty() || self.text_matrix.is_empty() {
             return text(&self.default_text, TextType::Normal).into();
         }
 
         let mut row = Row::new();
 
-        let scroll = Scrollable::new(&mut self.scroll_sate);
-
         let mut column = Column::new();
 
         let mut last_idx = 0;
         column = column.push(text(&self.header_row[0], TextType::Normal));
-        for position in self.states.iter_mut() {
+        for position in self.states.iter() {
             if position.x != last_idx {
                 // New column!
                 row = row.push(column);
@@ -112,12 +103,11 @@ impl Table {
 
             let selected = self.selectable && self.selected_row == position.y;
             let mut btn = button_table(
-                &mut position.state,
                 &self.text_matrix[position.x][position.y],
                 ButtonType::Danger,
                 selected,
             )
-            .width(Length::Units(self.widths[position.x]));
+            .width(Length::Fixed(self.widths[position.x] as f32));
 
             if self.selectable {
                 btn = btn.on_press(TableMsg(position.x, position.y));
@@ -126,11 +116,10 @@ impl Table {
         }
         row = row.push(column); // Last column
 
-        scroll
-            .push(row)
-            .padding(4)
-            .spacing(4)
-            .max_height(self.max_height as u32)
-            .into()
+        Container::new(Scrollable::new(
+            Column::new().push(row).padding(4).spacing(4),
+        ))
+        .max_height(self.max_height as f32)
+        .into()
     }
 }

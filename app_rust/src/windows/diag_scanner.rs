@@ -4,7 +4,8 @@ use commapi::{
     comm_api::ISO15765Config,
     protocols::{kwp2000::KWP2000ECU, uds::UDSECU, ProtocolServer},
 };
-use iced::{Align, Column, Element, Length, Row, Space};
+use iced::widget::{Column, Row, Space};
+use iced::{Alignment, Element, Length};
 
 use crate::{
     commapi::{
@@ -35,7 +36,6 @@ pub struct DiagScanner {
     adapter: Box<dyn ComServer>,
     activate_interface: DynamicInterface,
     curr_stage: usize,
-    btn: iced::button::State,
     status: String,
     filter_idx: u32,
     clock: Instant,
@@ -54,7 +54,6 @@ impl DiagScanner {
             adapter: server,
             activate_interface: DynamicInterface::blank(),
             curr_stage: 0,
-            btn: Default::default(),
             status: String::new(),
             filter_idx: 0,
             clock: Instant::now(),
@@ -478,7 +477,7 @@ impl DiagScanner {
         }
     }
 
-    pub fn view(&mut self) -> Element<'_, DiagScannerMessage> {
+    pub fn view(&self) -> Element<'_, DiagScannerMessage> {
         match self.curr_stage {
             0 => self.draw_stage_0(),
             1 => self.draw_stage_1(),
@@ -492,22 +491,22 @@ impl DiagScanner {
         }
     }
 
-    fn draw_stage_0(&mut self) -> Element<'_, DiagScannerMessage> {
-        let mut c = Column::new().padding(10).spacing(10).align_items(Align::Start).width(Length::Fill)
+    fn draw_stage_0(&self) -> Element<'_, DiagScannerMessage> {
+        let mut c = Column::new().padding(10).spacing(10).align_x(Alignment::Start).width(Length::Fill)
             .push(title_text("IMPORTANT", crate::themes::TitleSize::P2))
             .push(text("OpenVehicleDiag is going to scan your car for \
                 KWP2000/UDS compatible ECUs that use ISO-TP. This will take some time. Before starting, please do the following:", TextType::Normal))
             .push(text("1. Ensure your battery is charged (Scan will terminate if battery voltage falls below 11.7V)", TextType::Normal))
             .push(text("2. Ensure your car is in the ignition position (Engine Off!)", TextType::Normal))
-            .push(Space::with_height(Length::Units(50)))
+            .push(Space::new().height(Length::Fixed(50.0)))
             .push(text("If you see any warnings appear on your dashboard, do NOT panic!", TextType::Danger))
-            .push(Space::with_height(Length::Units(50)))
-            .push(button_coloured(&mut self.btn, "Start the scan", ButtonType::Warning).on_press(DiagScannerMessage::IncrementStage))
-            .push(Space::with_height(Length::Units(50)));
+            .push(Space::new().height(Length::Fixed(50.0)))
+            .push(button_coloured("Start the scan", ButtonType::Warning).on_press(DiagScannerMessage::IncrementStage))
+            .push(Space::new().height(Length::Fixed(50.0)));
 
         if !self.status.is_empty() {
             c = c
-                .push(Row::new().width(Length::Fill).align_items(Align::Center))
+                .push(Row::new().width(Length::Fill).align_y(Alignment::Center))
                 .push(text(
                     format!("Could not start scanning: {}", self.status).as_str(),
                     TextType::Danger,
@@ -517,11 +516,11 @@ impl DiagScanner {
     }
 
     // Setting up the scanner
-    fn draw_stage_1(&mut self) -> Element<'_, DiagScannerMessage> {
+    fn draw_stage_1(&self) -> Element<'_, DiagScannerMessage> {
         Column::new()
             .padding(10)
             .spacing(10)
-            .align_items(Align::Center)
+            .align_x(Alignment::Center)
             .width(Length::Fill)
             .push(title_text(
                 "Listening to existing CAN Traffic",
@@ -539,11 +538,11 @@ impl DiagScanner {
             .into()
     }
 
-    fn draw_stage_2(&mut self) -> Element<'_, DiagScannerMessage> {
+    fn draw_stage_2(&self) -> Element<'_, DiagScannerMessage> {
         let mut c = Column::new()
             .padding(10)
             .spacing(10)
-            .align_items(Align::Center)
+            .align_x(Alignment::Center)
             .width(Length::Fill)
             .push(title_text(
                 "Scanning for ISO-TP ECUs (Stage 1/2)",
@@ -558,7 +557,7 @@ impl DiagScanner {
                 format!("Testing CAN ID 0x{:04X}", self.curr_scan_id).as_str(),
                 TextType::Normal,
             ))
-            .push(Space::with_height(Length::Units(20)));
+            .push(Space::new().height(Length::Fixed(20.0)));
 
         for (id, ls) in &self.stage2_results {
             c = c.push(text(
@@ -573,7 +572,7 @@ impl DiagScanner {
         }
         if !self.status.is_empty() {
             c = c
-                .push(Row::new().width(Length::Fill).align_items(Align::Center))
+                .push(Row::new().width(Length::Fill).align_y(Alignment::Center))
                 .push(text(
                     format!("Error scanning: {}", self.status).as_str(),
                     TextType::Danger,
@@ -582,11 +581,11 @@ impl DiagScanner {
         c.into()
     }
 
-    fn draw_stage_3(&mut self) -> Element<'_, DiagScannerMessage> {
+    fn draw_stage_3(&self) -> Element<'_, DiagScannerMessage> {
         let mut c = Column::new()
             .padding(10)
             .spacing(10)
-            .align_items(Align::Center)
+            .align_x(Alignment::Center)
             .width(Length::Fill)
             .push(title_text(
                 "Scanning for ISO-TP ECUs (Stage 2/2)",
@@ -598,14 +597,14 @@ impl DiagScanner {
                 ButtonType::Info,
             ))
             .push(text("Interrogating...", TextType::Normal))
-            .push(Space::with_height(Length::Units(20)));
+            .push(Space::new().height(Length::Fixed(20.0)));
 
         for cfg in &self.stage3_results {
             c = c.push(text(format!("ISO-TP Config generated!: Send ID: 0x{:04X}, Recv ID: 0x{:04X}, Block size: {}, Separation time: {}ms", cfg.send_id, cfg.recv_id, cfg.block_size, cfg.sep_time).as_str(), TextType::Normal))
         }
         if !self.status.is_empty() {
             c = c
-                .push(Row::new().width(Length::Fill).align_items(Align::Center))
+                .push(Row::new().width(Length::Fill).align_y(Alignment::Center))
                 .push(text(
                     format!("Error scanning: {}", self.status).as_str(),
                     TextType::Danger,
@@ -614,11 +613,11 @@ impl DiagScanner {
         c.into()
     }
 
-    fn draw_stage_4(&mut self) -> Element<'_, DiagScannerMessage> {
+    fn draw_stage_4(&self) -> Element<'_, DiagScannerMessage> {
         Column::new()
             .padding(10)
             .spacing(10)
-            .align_items(Align::Center)
+            .align_x(Alignment::Center)
             .width(Length::Fill)
             .push(title_text(
                 "Network cool down",
@@ -632,11 +631,11 @@ impl DiagScanner {
             .into()
     }
 
-    fn draw_stage_5(&mut self) -> Element<'_, DiagScannerMessage> {
+    fn draw_stage_5(&self) -> Element<'_, DiagScannerMessage> {
         Column::new()
             .padding(10)
             .spacing(10)
-            .align_items(Align::Center)
+            .align_x(Alignment::Center)
             .width(Length::Fill)
             .push(title_text(
                 "Testing ECUs for UDS Capabilities",
@@ -659,11 +658,11 @@ impl DiagScanner {
             .into()
     }
 
-    fn draw_stage_6(&mut self) -> Element<'_, DiagScannerMessage> {
+    fn draw_stage_6(&self) -> Element<'_, DiagScannerMessage> {
         Column::new()
             .padding(10)
             .spacing(10)
-            .align_items(Align::Center)
+            .align_x(Alignment::Center)
             .width(Length::Fill)
             .push(title_text(
                 "Testing ECUs for UDS Capabilities",
@@ -686,16 +685,16 @@ impl DiagScanner {
             .into()
     }
 
-    fn draw_stage_7(&mut self) -> Element<'_, DiagScannerMessage> {
+    fn draw_stage_7(&self) -> Element<'_, DiagScannerMessage> {
         let c = Column::new()
             .padding(10)
             .spacing(10)
-            .align_items(Align::Center)
+            .align_x(Alignment::Center)
             .width(Length::Fill)
             .push(title_text("Scan completed", crate::themes::TitleSize::P2));
 
         let mut row = Row::new();
-        let mut list = Column::new().width(Length::Units(600));
+        let mut list = Column::new().width(Length::Fixed(600.0));
         list = if self.stage4_results.is_empty() {
             list.push(text(
                 "Unfortunately, no ISO-TP capable ECUs were found in your vehicle",
@@ -724,7 +723,7 @@ impl DiagScanner {
         if !self.stage4_results.is_empty() {
             row2 = row2.push(text("Save results to file:", TextType::Normal));
             row2 = row2.push(
-                button_outlined(&mut self.btn, "Save results to file", ButtonType::Info)
+                button_outlined("Save results to file", ButtonType::Info)
                     .on_press(DiagScannerMessage::SaveResults),
             );
             if self.save_attempted && !self.save_path.is_empty() {
@@ -745,7 +744,7 @@ impl DiagScanner {
         c.push(row).into()
     }
 
-    fn draw_stage_unk(&mut self) -> Element<'_, DiagScannerMessage> {
+    fn draw_stage_unk(&self) -> Element<'_, DiagScannerMessage> {
         Row::new()
             .push(text(
                 format!(

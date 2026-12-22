@@ -11,7 +11,8 @@ use crate::{
     commapi::comm_api::{ComServer, ComServerError},
     themes::images::get_launcher_image,
 };
-use iced::{button, pick_list, Align, Column, Element, Length, Row, Text};
+use iced::widget::{Column, Row, Text};
+use iced::{Alignment, Element, Length};
 
 #[cfg(target_os = "linux")]
 use crate::commapi::socket_can_api::SocketCanAPI;
@@ -24,8 +25,6 @@ pub struct Launcher {
     device_list_passthru: Vec<PassthruDevice>,
     device_names_passthru: Vec<String>,
     selected_device_passthru: String,
-
-    selection: pick_list::State<String>,
 
     #[cfg(target_os = "linux")]
     device_names_socketcan: Vec<String>,
@@ -40,8 +39,6 @@ pub struct Launcher {
     selected_device_maccan: String,
 
     api_selection: API,
-
-    launch_state: button::State,
 
     status_text: String,
 }
@@ -96,9 +93,7 @@ impl Launcher {
             #[cfg(target_os = "macos")]
             selected_device_maccan: "".to_string(),
 
-            selection: pick_list::State::default(),
             api_selection: API::Passthru,
-            launch_state: button::State::default(),
             status_text: "".into(),
         }
     }
@@ -165,7 +160,7 @@ impl Launcher {
         None
     }
 
-    pub fn view(&mut self) -> Element<'_, LauncherMessage> {
+    pub fn view(&self) -> Element<'_, LauncherMessage> {
         #[cfg_attr(target_os = "windows", allow(unused_mut))]
         let mut selection = Row::new()
             .push(Text::new("API:"))
@@ -178,7 +173,7 @@ impl Launcher {
             ))
             .padding(20)
             .spacing(10)
-            .align_items(Align::Center);
+            .align_y(Alignment::Center);
 
         #[cfg(target_os = "linux")] // Only available on Linux
         {
@@ -214,8 +209,8 @@ impl Launcher {
             let mut c = Column::new()
                 .push(
                     get_launcher_image()
-                        .width(Length::Units(300))
-                        .height(Length::Units(300)),
+                        .width(Length::Fixed(300.0))
+                        .height(Length::Fixed(300.0)),
                 )
                 .push(selection)
                 .spacing(10)
@@ -231,18 +226,13 @@ impl Launcher {
                     c = c
                         .push(Text::new("Select SocketCAN Interface"))
                         .push(picklist(
-                            &mut self.selection,
-                            &self.device_names_socketcan,
+                            self.device_names_socketcan.as_slice(),
                             Some(self.selected_device_socketcan.clone()),
                             LauncherMessage::DeviceSelected,
                         ))
                         .push(
-                            button_coloured(
-                                &mut self.launch_state,
-                                "Launch OVD",
-                                ButtonType::Primary,
-                            )
-                            .on_press(LaunchRequested),
+                            button_coloured("Launch OVD", ButtonType::Primary)
+                                .on_press(LaunchRequested),
                         )
                         .push(Text::new(&self.status_text));
                 }
@@ -252,8 +242,8 @@ impl Launcher {
             let mut c = Column::new()
                 .push(
                     get_launcher_image()
-                        .width(Length::Units(300))
-                        .height(Length::Units(300)),
+                        .width(Length::Fixed(300.0))
+                        .height(Length::Fixed(300.0)),
                 )
                 .spacing(10)
                 .padding(20)
@@ -268,44 +258,42 @@ impl Launcher {
                 c = c
                     .push(Text::new("Select Passthru device"))
                     .push(picklist(
-                        &mut self.selection,
-                        &self.device_names_passthru,
+                        self.device_names_passthru.as_slice(),
                         Some(self.selected_device_passthru.clone()),
                         LauncherMessage::DeviceSelected,
                     ))
-                    //.push(Button::new(&mut self.launch_state, Text::new("Launch OVD!"))
+                    //.push(Button::new(Text::new("Launch OVD!"))
                     //    .on_press(LaunchRequested).style(MaterialButtonOutline)
                     .push(
-                        button_coloured(&mut self.launch_state, "Launch OVD", ButtonType::Primary)
+                        button_coloured("Launch OVD", ButtonType::Primary)
                             .on_press(LaunchRequested),
                     )
                     .push(Text::new(&self.status_text));
             }
-            c.align_items(Align::Center)
+            c.align_x(Alignment::Center)
         };
-        contents = contents.align_items(Align::Center);
+        contents = contents.align_x(Alignment::Center);
         container(contents)
-            .center_x()
-            .width(Length::Fill)
+            .center_x(Length::Fill)
             .height(Length::Fill)
             .into()
     }
 
     #[cfg(target_os = "macos")]
     fn view_maccan<'a>(
-        &'a mut self,
+        &'a self,
         selection: Row<'a, LauncherMessage>,
     ) -> Element<'a, LauncherMessage> {
         let mut contents = Column::new()
             .push(
                 get_launcher_image()
-                    .width(Length::Units(300))
-                    .height(Length::Units(300)),
+                    .width(Length::Fixed(300.0))
+                    .height(Length::Fixed(300.0)),
             )
             .push(selection)
             .spacing(10)
             .padding(20)
-            .align_items(Align::Center);
+            .align_x(Alignment::Center);
         if self.device_names_maccan.is_empty() {
             contents = contents.push(text(
                 "No MacCAN devices found on this system",
@@ -315,19 +303,14 @@ impl Launcher {
             contents = contents
                 .push(Text::new("Select MacCAN device"))
                 .push(picklist(
-                    &mut self.selection,
-                    &self.device_names_maccan,
+                    self.device_names_maccan.as_slice(),
                     Some(self.selected_device_maccan.clone()),
                     LauncherMessage::DeviceSelected,
                 ))
-                .push(
-                    button_coloured(&mut self.launch_state, "Launch OVD", ButtonType::Primary)
-                        .on_press(LaunchRequested),
-                )
+                .push(button_coloured("Launch OVD", ButtonType::Primary).on_press(LaunchRequested))
         }
         container(contents.push(Text::new(&self.status_text)))
-            .center_x()
-            .width(Length::Fill)
+            .center_x(Length::Fill)
             .height(Length::Fill)
             .into()
     }

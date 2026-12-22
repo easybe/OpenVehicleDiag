@@ -7,8 +7,8 @@ use crate::{
     },
     themes::{checkbox, picklist, text, TextType},
 };
-use iced::{button, Color, Column, Element, Length, Row, Scrollable, Subscription, Text};
-use iced::{pick_list, time};
+use iced::widget::{Column, Row, Scrollable, Text};
+use iced::{time, Color, Element, Length, Subscription};
 use std::collections::HashMap;
 
 #[derive(Debug, Clone)]
@@ -22,17 +22,14 @@ pub enum TracerMessage {
 
 #[derive(Debug, Clone)]
 pub struct CanTracer {
-    can_spd_state: pick_list::State<CanSpeed>,
     can_spd: CanSpeed,
     can_interface: CanbusInterface,
-    btn_state: button::State,
     can_queue: HashMap<u32, InterfacePayload>,
     can_prev: HashMap<u32, InterfacePayload>,
     is_connected: bool,
     is_binary_fmt: bool,
     use_ext_can: bool,
     status_text: String,
-    scroll_state: iced::scrollable::State,
 }
 
 #[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord)]
@@ -109,21 +106,18 @@ const CAN_SPEEDS: &[CanSpeed] = &[
 impl<'a> CanTracer {
     pub(crate) fn new(server: Box<dyn ComServer>) -> Self {
         Self {
-            can_spd_state: Default::default(),
             can_spd: CAN_SPEEDS
                 .iter()
                 .find(|x| x.baud == 500000)
                 .unwrap()
                 .clone(), // 500kbps
             can_interface: CanbusInterface::new_raw(server),
-            btn_state: Default::default(),
             can_queue: HashMap::new(),
             can_prev: HashMap::new(),
             is_connected: false,
             is_binary_fmt: false,
             use_ext_can: false,
             status_text: "".into(),
-            scroll_state: Default::default(),
         }
     }
 
@@ -174,6 +168,8 @@ impl<'a> CanTracer {
     pub fn update(&mut self, msg: &TracerMessage) -> Option<WindowMessage> {
         match msg {
             TracerMessage::NewData => {
+                // The view highlights the bytes that changed since the last poll.
+                self.can_prev = self.can_queue.clone();
                 match self.can_interface.recv_data(100, 0) {
                     Ok(m) if m.is_empty() => {}
                     Ok(m) => {
@@ -211,16 +207,14 @@ impl<'a> CanTracer {
         Subscription::none()
     }
 
-    pub fn view(&mut self) -> Element<'_, TracerMessage> {
+    pub fn view(&self) -> Element<'_, TracerMessage> {
         let btn = match self.is_connected {
-            false => button_coloured(&mut self.btn_state, "Connect", ButtonType::Info),
-            true => button_coloured(&mut self.btn_state, "Disconnect", ButtonType::Info),
+            false => button_coloured("Connect", ButtonType::Info),
+            true => button_coloured("Disconnect", ButtonType::Info),
         }
         .on_press(TracerMessage::ToggleCan);
 
-        let speed_selector = picklist(
-            &mut self.can_spd_state,
-            CAN_SPEEDS,
+        let speed_selector = picklist(CAN_SPEEDS,
             Some(self.can_spd),
             TracerMessage::SelectBaud,
         );
@@ -254,13 +248,12 @@ impl<'a> CanTracer {
             ))
             .push(text(&self.status_text, TextType::Danger))
             .push(
-                Scrollable::new(&mut self.scroll_state)
-                    .height(Length::Fill)
-                    .push(Self::build_can_list(
-                        &self.is_binary_fmt,
-                        &self.can_queue,
-                        &mut self.can_prev,
-                    )),
+                Scrollable::new(Self::build_can_list(
+                    &self.is_binary_fmt,
+                    &self.can_queue,
+                    &self.can_prev,
+                ))
+                .height(Length::Fill),
             )
             .into()
     }
@@ -268,7 +261,7 @@ impl<'a> CanTracer {
     pub fn build_can_list(
         binary: &bool,
         curr_data: &HashMap<u32, InterfacePayload>,
-        old_data: &mut HashMap<u32, InterfacePayload>,
+        old_data: &HashMap<u32, InterfacePayload>,
     ) -> Element<'a, TracerMessage> {
         let mut col = Column::new();
         let mut x: Vec<u32> = curr_data.keys().into_iter().copied().collect();
@@ -279,7 +272,7 @@ impl<'a> CanTracer {
             container = container.push(
                 Row::new()
                     .push(Text::new(format!("CID: {:04X}", i.id)))
-                    .width(Length::Units(200)),
+                    .width(Length::Fixed(200.0)),
             );
             if let Some(old_frame) = old_data.get(&cid) {
                 // Old frame exists, try to work out what changed
@@ -292,7 +285,7 @@ impl<'a> CanTracer {
                                 true => container
                                     .push(Row::new().push(Text::new(format!("{:08b}", byte)))), // Cram all binary bits together
                                 false => container.push(Row::new().push(
-                                    Text::new(format!("{:02X}", byte)).width(Length::Units(30)),
+                                    Text::new(format!("{:02X}", byte)).width(Length::Fixed(30.0)),
                                 )),
                             }
                         } else {
@@ -308,7 +301,7 @@ impl<'a> CanTracer {
                                     Row::new().push(
                                         Text::new(format!("{:02X}", byte))
                                             .color(Color::from_rgb8(192, 0, 0))
-                                            .width(Length::Units(30)),
+                                            .width(Length::Fixed(30.0)),
                                     ),
                                 ),
                             }
@@ -322,12 +315,11 @@ impl<'a> CanTracer {
                         true => container.push(Row::new().push(Text::new(format!("{:08b}", byte)))), // Cram all binary bits together
                         false => container.push(
                             Row::new()
-                                .push(Text::new(format!("{:02X}", byte)).width(Length::Units(30))),
+                                .push(Text::new(format!("{:02X}", byte)).width(Length::Fixed(30.0))),
                         ),
                     }
                 }
             }
-            old_data.insert(cid, i.clone()); // Update the old table
         }
         col.into()
     }

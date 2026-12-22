@@ -4,7 +4,8 @@ use super::{
 };
 use crate::commapi::comm_api::ComServer;
 use crate::themes::{button_outlined, text, title_text, ButtonType, TextType, TitleSize};
-use iced::{Align, Column, Element, Length, Row, Space, Subscription};
+use iced::widget::{Column, Row, Space};
+use iced::{Alignment, Element, Length, Subscription};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -43,8 +44,6 @@ pub enum DiagHomeMessage {
 #[derive(Debug, Clone)]
 pub struct DiagHome {
     server: Box<dyn ComServer>,
-    manual_btn_state: iced::button::State,
-    scan_btn_state: iced::button::State,
     manual_mode: Option<DiagManual>,
     scan_mode: Option<DiagScanner>,
 }
@@ -53,8 +52,6 @@ impl DiagHome {
     pub(crate) fn new(server: Box<dyn ComServer>) -> Self {
         Self {
             server,
-            manual_btn_state: Default::default(),
-            scan_btn_state: Default::default(),
             manual_mode: None,
             scan_mode: None,
         }
@@ -93,40 +90,40 @@ impl DiagHome {
         }
     }
 
-    pub fn view(&mut self) -> Element<'_, DiagHomeMessage> {
-        if let Some(ref mut manual) = self.manual_mode {
+    pub fn view(&self) -> Element<'_, DiagHomeMessage> {
+        if let Some(ref manual) = self.manual_mode {
             manual.view().map(DiagHomeMessage::ManualSession)
-        } else if let Some(ref mut scan) = self.scan_mode {
+        } else if let Some(ref scan) = self.scan_mode {
             scan.view().map(DiagHomeMessage::Scanner)
         } else {
-            Column::new().padding(20).spacing(20).align_items(Align::Center)
+            Column::new().padding(20).spacing(20).align_x(Alignment::Center)
             .push(title_text("Welcome to OVD diagnostics mode", TitleSize::P2))
-            .push(Space::with_width(Length::Units(20)))
+            .push(Space::new().width(Length::Fixed(20.0)))
             .push(text(
                 "In this mode, you can either get OVD to scan for diagnostic compatible \
                 ECUs in your vehicle, or you can load a save file and see run diagnostic commands \
                 using KWP2000, UDS or a custom JSON defined protocol"
                 , TextType::Normal))
-            .push(Space::with_width(Length::Units(5)))
+            .push(Space::new().width(Length::Fixed(5.0)))
             .push(text(
                 "If you don't know what any of this means, please leave this mode, as you could \
                 potentially damage your vehicle with this!"
                 , TextType::Warning))
-            .push(Space::with_width(Length::Units(5)))
+            .push(Space::new().width(Length::Fixed(5.0)))
             .push(text(
                 "If you wish to scan your vehicle, press the scan button and let the automated \
                 scan take place! - Remember to save your diagnostic scan file at the end of the \
                 scan when prompted in order to make future scans much faster!"
                 , TextType::Normal))
-            .push(Space::with_width(Length::Units(5)))
+            .push(Space::new().width(Length::Fixed(5.0)))
             .push(text(
                 "If you wish to interrogate a specific ECU in your vehicle and know what you are doing \
                 with diagnostic protocols, press the manual mode to get started!"
                 , TextType::Normal))
             .push(Row::new()
-                .push(button_outlined(&mut self.scan_btn_state, "Scan my car", ButtonType::Success).on_press(DiagHomeMessage::LaunchScan))
-                .push(Space::with_width(Length::Fill))
-                .push(button_outlined(&mut self.manual_btn_state, "Launch manual mode", ButtonType::Warning).on_press(DiagHomeMessage::LaunchManual))
+                .push(button_outlined("Scan my car", ButtonType::Success).on_press(DiagHomeMessage::LaunchScan))
+                .push(Space::new().width(Length::Fill))
+                .push(button_outlined("Launch manual mode", ButtonType::Warning).on_press(DiagHomeMessage::LaunchManual))
             )
             .into()
         }

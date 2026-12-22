@@ -1,6 +1,7 @@
 use std::{borrow::BorrowMut, time::Instant};
 
-use iced::{time, Column, Container, Length, Row, Space, Subscription};
+use iced::widget::{Column, Container, Row, Space};
+use iced::{time, Length, Subscription};
 use log_view::{LogType, LogView};
 
 use crate::{
@@ -38,15 +39,9 @@ impl DiagMessageTrait for KWP2000DiagSessionMsg {
 pub struct KWP2000DiagSession {
     ecu: ISO15765Config,
     server: Box<dyn ComServer>,
-    disconnect_btn: iced::button::State,
-    back_btn: iced::button::State,
     can_clear_codes: bool,
-    clear_btn: iced::button::State,
-    read_codes_btn: iced::button::State,
     diag_server: Option<KWP2000ECU>,
     payload_string: String,
-    payload_send_btn: iced::button::State,
-    payload_input: iced::text_input::State,
     can_send: bool,
     logview: LogView,
 }
@@ -56,16 +51,10 @@ impl KWP2000DiagSession {
         Ok(Self {
             ecu,
             server: comm_server,
-            disconnect_btn: Default::default(),
-            back_btn: Default::default(),
             diag_server: None,
             logview: LogView::new(),
             can_clear_codes: false,
-            clear_btn: Default::default(),
-            read_codes_btn: Default::default(),
             payload_string: String::new(),
-            payload_send_btn: Default::default(),
-            payload_input: Default::default(),
             can_send: false,
         })
     }
@@ -74,7 +63,7 @@ impl KWP2000DiagSession {
 impl SessionTrait for KWP2000DiagSession {
     type Msg = KWP2000DiagSessionMsg;
 
-    fn view(&mut self) -> iced::Element<'_, Self::Msg> {
+    fn view(&self) -> iced::Element<'_, Self::Msg> {
         let mut ui = Column::new().push(title_text("KWP2000 diagnostic session", TitleSize::P3));
 
         let in_session = if let Some(ref s) = self.diag_server {
@@ -84,14 +73,10 @@ impl SessionTrait for KWP2000DiagSession {
         };
 
         let display_btn = if in_session {
-            button_outlined(
-                &mut self.disconnect_btn,
-                "Disconnect ECU",
-                ButtonType::Warning,
-            )
-            .on_press(KWP2000DiagSessionMsg::DisconnectECU)
+            button_outlined("Disconnect ECU", ButtonType::Warning)
+                .on_press(KWP2000DiagSessionMsg::DisconnectECU)
         } else {
-            button_outlined(&mut self.disconnect_btn, "Connect ECU", ButtonType::Primary)
+            button_outlined("Connect ECU", ButtonType::Primary)
                 .on_press(KWP2000DiagSessionMsg::ConnectECU)
         };
 
@@ -99,48 +84,35 @@ impl SessionTrait for KWP2000DiagSession {
 
         if !in_session {
             ui = ui.push(
-                button_outlined(&mut self.back_btn, "Back", ButtonType::Secondary)
+                button_outlined("Back", ButtonType::Secondary)
                     .on_press(KWP2000DiagSessionMsg::Back),
             )
         } else {
             ui = ui.push(
-                button_outlined(
-                    &mut self.read_codes_btn,
-                    "Read error codes",
-                    ButtonType::Secondary,
-                )
-                .on_press(KWP2000DiagSessionMsg::ReadCodes),
+                button_outlined("Read error codes", ButtonType::Secondary)
+                    .on_press(KWP2000DiagSessionMsg::ReadCodes),
             );
             if self.can_clear_codes {
                 ui = ui.push(
-                    button_outlined(
-                        &mut self.clear_btn,
-                        "Clear error codes",
-                        ButtonType::Secondary,
-                    )
-                    .on_press(KWP2000DiagSessionMsg::ClearErrors),
+                    button_outlined("Clear error codes", ButtonType::Secondary)
+                        .on_press(KWP2000DiagSessionMsg::ClearErrors),
                 );
             }
 
             // Payload input
             ui = ui.push(text("Enter payload (Hex string)", TextType::Normal));
             ui = ui.push(text_input(
-                &mut self.payload_input,
                 "",
                 &self.payload_string,
                 KWP2000DiagSessionMsg::EnterPayload,
             ));
-            let mut btn = button_outlined(
-                &mut self.payload_send_btn,
-                "Send payload",
-                ButtonType::Warning,
-            );
+            let mut btn = button_outlined("Send payload", ButtonType::Warning);
             if self.can_send {
                 btn = btn.on_press(KWP2000DiagSessionMsg::SendPayload);
             }
             ui = ui.push(btn);
         }
-        ui = ui.push(Space::with_height(Length::Fill));
+        ui = ui.push(Space::new().height(Length::Fill));
         if let Some(se) = &self.diag_server {
             ui = ui.push(Row::new().push(text(
                 format!("Current session type: {:?}", se.get_session_type()).as_str(),

@@ -1,6 +1,7 @@
 use std::collections::VecDeque;
 
-use iced::{scrollable, Column, Element, Length, Row, Scrollable, Space};
+use iced::widget::{Column, Row, Scrollable, Space};
+use iced::{Element, Length};
 
 use crate::themes::{button_outlined, text, title_text, ButtonType, TextType};
 
@@ -50,20 +51,16 @@ impl LogOperation {
 #[derive(Debug, Clone)]
 pub struct LogView {
     logs: VecDeque<LogOperation>,
-    scroll_state: scrollable::State,
-    btn_state: iced::button::State,
 }
 
 impl LogView {
     pub fn new() -> Self {
         Self {
             logs: VecDeque::new(),
-            scroll_state: Default::default(),
-            btn_state: Default::default(),
         }
     }
 
-    pub fn view<'a, T: Clone>(&'a mut self, clear_log_msg: T) -> Element<'a, T>
+    pub fn view<'a, T: Clone>(&'a self, clear_log_msg: T) -> Element<'a, T>
     where
         T: 'a,
     {
@@ -72,19 +69,18 @@ impl LogView {
             Row::new()
                 .width(Length::Fill)
                 .push(title_text("Log view", crate::themes::TitleSize::P3))
-                .push(Space::with_width(Length::Fill))
-                .push(
-                    button_outlined(&mut self.btn_state, "Clear logs", ButtonType::Success)
-                        .on_press(clear_log_msg),
-                ),
+                .push(Space::new().width(Length::Fill))
+                .push(button_outlined("Clear logs", ButtonType::Success).on_press(clear_log_msg)),
         );
-        let mut s = Scrollable::new(&mut self.scroll_state)
-            .width(Length::Fill)
-            .height(Length::Fill);
+        let mut logs = Column::new();
         for l in &self.logs {
-            s = s.push(l.render())
+            logs = logs.push(l.render())
         }
-        c = c.push(s);
+        c = c.push(
+            Scrollable::new(logs)
+                .width(Length::Fill)
+                .height(Length::Fill),
+        );
         c.into()
     }
 
