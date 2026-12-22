@@ -248,7 +248,7 @@ impl DiagScanner {
                         if self.can_traffic_id_list.get(&frame.id).is_none() {
                             // Its a new frame we haven't seen before!
                             let payload = &frame.data;
-                            if payload[0] == 0x30 && payload.len() == 8 {
+                            if payload.len() == 8 && payload[0] == 0x30 {
                                 // Possible recv ID? - It might pick up multiple IDs during the scan, we filter it later on
                                 if let Some(r) = self.stage2_results.get_mut(&self.curr_scan_id) {
                                     r.push(frame.id)
@@ -305,7 +305,7 @@ impl DiagScanner {
                         .unwrap_or_default()
                     {
                         let payload = &frame.data;
-                        if payload[0] == 0x30 && payload.len() == 8 {
+                        if payload.len() == 8 && payload[0] == 0x30 {
                             // Not a false positive! We can add the Config to list!
                             self.stage3_results.push(ISO15765Config {
                                 baud: 500000,
