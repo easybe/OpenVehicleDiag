@@ -144,6 +144,7 @@ impl<'a> CanTracer {
     }
 
     fn open_can(&mut self) {
+        self.status_text.clear();
         if let Err(e) = {
             let mut cfg = InterfaceConfig::new();
             cfg.add_param(IFACE_CFG::BAUDRATE, self.can_spd.baud);
@@ -174,8 +175,13 @@ impl<'a> CanTracer {
     pub fn update(&mut self, msg: &TracerMessage) -> Option<WindowMessage> {
         match msg {
             TracerMessage::NewData(_) => {
-                if let Ok(m) = self.can_interface.recv_data(100, 0) {
-                    self.insert_frames_to_map(m)
+                match self.can_interface.recv_data(100, 0) {
+                    Ok(m) if m.is_empty() => {}
+                    Ok(m) => {
+                        self.status_text.clear();
+                        self.insert_frames_to_map(m)
+                    }
+                    Err(e) => self.status_text = format!("Error reading CAN frames {}", e),
                 }
             }
             TracerMessage::ToggleCan => {
@@ -247,6 +253,7 @@ impl<'a> CanTracer {
                 "View CAN in Binary",
                 TracerMessage::ToggleBinaryMode,
             ))
+            .push(text(&self.status_text, TextType::Danger))
             .push(
                 Scrollable::new(&mut self.scroll_state)
                     .height(Length::Fill)
