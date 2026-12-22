@@ -20,27 +20,27 @@ iced = { version = "0.3.0", features = ["tokio", "image", "canvas"] }
 iced_wgpu = "0.4.0"
 iced_native = "0.4.0"
 iced_graphics = "0.2.0"
-serde_json = "1.0"
-libloading = "0.7.0"
-libc = "0.2.79"
-lazy_static="1.4.0"
-serde = {version = "1.0.80", features = ["derive"]}
+serde_json = "1.0.157"
+libloading = "0.9.1"
+libc = "0.2.192"
+lazy_static = "1.5.1"
+serde = {version = "1.0.230", features = ["derive"]}
 common = { path = "../common" }
 j2534_rust = {git = "https://github.com/rnd-ash/J2534-Rust", rev = "3d14767cd2f3" }
-nfd = "0.0.4"
-chrono = "0.4.19"
-hex = "0.4.2"
-image = "0.23.12"
+nfd = "0.1.1"
+chrono = { version = "0.4.46", default-features = false, features = ["now"] }
+hex = "0.4.3"
+image = { version = "0.25.10", default-features = false, features = ["png"] }
 dialog = "0.3.0"
-backtrace = "0.3.59"
+backtrace = "0.3.77"
 display-info = "0.5.10"
 
 [target.'cfg(windows)'.dependencies]
-winreg = "0.8"
+winreg = "0.56.0"
 
 [target.'cfg(unix)'.dependencies]
-shellexpand = "2.0.0"
+shellexpand = "3.1.2"
 
 [target.'cfg(target_os = "linux")'.dependencies]
-socketcan = "1.7.0"
-socketcan-isotp = "0.1.1"
+socketcan = "4.0.0"
+socketcan-isotp = "1.0.2"

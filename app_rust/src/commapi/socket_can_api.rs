@@ -9,7 +9,7 @@ use crate::commapi::comm_api::{
 };
 use crate::{commapi, main};
 use commapi::comm_api::ComServer;
-use socketcan::{CANError, CANFilter, CANSocket, ConstructionError};
+use socketcan::{CanFilter, CanSocket, ConstructionError, Socket, SocketOptions};
 use socketcan_isotp::{IsoTpOptions, IsoTpSocket};
 
 use super::comm_api::Capability;
@@ -20,9 +20,9 @@ pub enum SocketCanIfaceError {}
 #[derive(Clone)]
 pub struct SocketCanAPI {
     iface: String,
-    sockcan_iface: Arc<RwLock<Option<socketcan::CANSocket>>>,
+    sockcan_iface: Arc<RwLock<Option<socketcan::CanSocket>>>,
     isotp_iface: Arc<RwLock<Option<socketcan_isotp::IsoTpSocket>>>,
-    can_filters: [Option<CANFilter>; 10],
+    can_filters: [Option<CanFilter>; 10],
     isotp_in_use: bool,
     req_iso_tp_settings: (u32, bool, bool), // Baud, ext CAN, ext Addressing
                                             // TODO SocketCAN
@@ -58,16 +58,28 @@ impl From<std::io::Error> for ComServerError {
 impl From<socketcan_isotp::Error> for ComServerError {
     fn from(x: socketcan_isotp::Error) -> Self {
         match x {
-            socketcan_isotp::Error::LookupError { source } => ComServerError {
+            socketcan_isotp::Error::Lookup { source } => ComServerError {
                 err_code: 2,
                 err_desc: source.to_string(),
             },
-            socketcan_isotp::Error::IOError { source } => ComServerError {
+            socketcan_isotp::Error::Io { source } => ComServerError {
                 err_code: 3,
                 err_desc: source.to_string(),
             },
         }
     }
+}
+
+fn get_can_id(id: u32) -> Result<socketcan::Id, ComServerError> {
+    let can_id = if id <= 0x7FF {
+        socketcan::StandardId::new(id as u16).map(socketcan::Id::from)
+    } else {
+        socketcan::ExtendedId::new(id).map(socketcan::Id::from)
+    };
+    can_id.ok_or(ComServerError {
+        err_code: 99,
+        err_desc: format!("Invalid CAN ID 0x{:X}", id),
+    })
 }
 
 impl SocketCanAPI {
@@ -85,19 +97,19 @@ impl SocketCanAPI {
 
 impl SocketCanAPI {
     fn write_filters(&mut self) -> Result<(), ComServerError> {
-        let filters: Vec<CANFilter> = self
+        let filters: Vec<CanFilter> = self
             .can_filters
             .iter()
             .filter(|x| x.is_some())
             .map(|x| x.unwrap())
             .collect();
 
-        self.run_can_iface(|s| s.set_filter(&filters).map_err(|x| x.into()))?;
+        self.run_can_iface(|s| s.set_filters(&filters).map_err(|x| x.into()))?;
 
         Ok(())
     }
 
-    fn run_can_iface<T, F: Fn(&CANSocket) -> Result<T, ComServerError>>(
+    fn run_can_iface<T, F: Fn(&CanSocket) -> Result<T, ComServerError>>(
         &self,
         func: F,
     ) -> Result<T, ComServerError> {
@@ -261,7 +273,7 @@ impl ComServer for SocketCanAPI {
             self.close_can_interface()?;
         }
         // Open our socket CAN interface!
-        let tp_socket = CANSocket::open(&self.iface).map_err(|x| ComServerError {
+        let tp_socket = CanSocket::open(&self.iface).map_err(|x| ComServerError {
             err_code: 1,
             err_desc: x.to_string(),
         })?;
@@ -323,7 +335,7 @@ impl ComServer for SocketCanAPI {
             }
         }
 
-        let f = CANFilter::new(apply_id, apply_mask)?;
+        let f = CanFilter::new(apply_id, apply_mask);
         // Find a free ID
         let mut pos = 99;
         for x in 0..10usize {
@@ -366,7 +378,14 @@ impl ComServer for SocketCanAPI {
 
         if let FilterType::IsoTP { id, mask, fc } = f {
             // Now try to setup the ISO-TP interface
-            let iface = IsoTpSocket::open_with_opts(&self.iface, fc, id & mask, None, None, None)?;
+            let iface = IsoTpSocket::open_with_opts(
+                &self.iface,
+                get_can_id(fc)?,
+                get_can_id(id & mask)?,
+                None,
+                None,
+                None,
+            )?;
             iface.set_nonblocking(true)?; // Request non blocking!
             *self.isotp_iface.write().unwrap() = Some(iface);
             Ok(1)

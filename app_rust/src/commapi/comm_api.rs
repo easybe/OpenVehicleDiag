@@ -28,18 +28,20 @@ impl CanFrame {
 }
 
 #[cfg(target_os = "linux")]
-impl From<CanFrame> for socketcan::CANFrame {
+impl From<CanFrame> for socketcan::CanFrame {
     fn from(s: CanFrame) -> Self {
-        Self::new(s.id, s.get_data(), false, false).unwrap()
+        use socketcan::Frame;
+        Self::from_raw_id(s.id, s.get_data()).unwrap()
     }
 }
 
 #[cfg(target_os = "linux")]
-impl From<socketcan::CANFrame> for CanFrame {
-    fn from(s: socketcan::CANFrame) -> Self {
+impl From<socketcan::CanFrame> for CanFrame {
+    fn from(s: socketcan::CanFrame) -> Self {
+        use socketcan::{EmbeddedFrame, Frame};
         let data = s.data();
         let mut res = Self {
-            id: s.id(),
+            id: s.raw_id(),
             dlc: data.len() as u8,
             data: [0, 0, 0, 0, 0, 0, 0, 0],
         };
