@@ -15,6 +15,9 @@ use iced::{button, pick_list, Align, Column, Element, Length, Row, Text};
 #[cfg(target_os = "linux")]
 use crate::commapi::socket_can_api::SocketCanAPI;
 
+#[cfg(target_os = "macos")]
+use crate::commapi::maccan_api::{MacCANAPI, MacCANDevice};
+
 #[derive(Debug, Clone)]
 pub struct Launcher {
     device_list_passthru: Vec<PassthruDevice>,
@@ -31,6 +34,13 @@ pub struct Launcher {
     #[cfg(target_os = "linux")]
     selected_device_socketcan: String,
 
+    #[cfg(target_os = "macos")]
+    device_list_maccan: Vec<MacCANDevice>,
+    #[cfg(target_os = "macos")]
+    device_names_maccan: Vec<String>,
+    #[cfg(target_os = "macos")]
+    selected_device_maccan: String,
+
     api_selection: API,
 
     launch_state: button::State,
@@ -43,6 +53,8 @@ pub enum API {
     DPdu,
     Passthru,
     SocketCAN,
+    #[cfg(target_os = "macos")]
+    MacCAN,
 }
 
 #[derive(Debug, Clone)]
@@ -83,6 +95,13 @@ impl Launcher {
             #[cfg(target_os = "linux")]
             selected_device_socketcan: "".to_string(),
 
+            #[cfg(target_os = "macos")]
+            device_list_maccan: vec![],
+            #[cfg(target_os = "macos")]
+            device_names_maccan: vec![],
+            #[cfg(target_os = "macos")]
+            selected_device_maccan: "".to_string(),
+
             selection: pick_list::State::default(),
             api_selection: API::Passthru,
             launch_state: button::State::default(),
@@ -92,7 +111,16 @@ impl Launcher {
 
     pub fn update(&mut self, msg: &LauncherMessage) -> Option<WindowMessage> {
         match msg {
-            LauncherMessage::SwitchAPI(api) => self.api_selection = *api,
+            LauncherMessage::SwitchAPI(api) => {
+                self.api_selection = *api;
+                self.status_text.clear();
+                #[cfg(target_os = "macos")]
+                {
+                    if self.api_selection == API::MacCAN {
+                        self.find_devices_maccan()
+                    }
+                }
+            }
             LauncherMessage::DeviceSelected(d) => {
                 if self.api_selection == API::Passthru {
                     self.selected_device_passthru = d.clone()
@@ -102,6 +130,10 @@ impl Launcher {
                     #[cfg(target_os = "linux")]
                     {
                         self.selected_device_socketcan = d.clone()
+                    }
+                    #[cfg(target_os = "macos")]
+                    {
+                        self.selected_device_maccan = d.clone()
                     }
                 }
             }
@@ -131,6 +163,11 @@ impl Launcher {
                             // Ready to launch OVD!
                             return Some(WindowMessage::StartApp(server.clone_box()));
                         }
+                    }
+                } else {
+                    #[cfg(target_os = "macos")]
+                    {
+                        return self.launch_maccan();
                     }
                 }
             }
@@ -168,6 +205,24 @@ impl Launcher {
                 LauncherMessage::SwitchAPI,
                 ButtonType::Primary,
             ));
+        }
+
+        #[cfg(target_os = "macos")] // MacCAN is only available on macOS
+        {
+            selection = selection.push(radio_btn(
+                API::MacCAN,
+                "MacCAN",
+                Some(self.api_selection),
+                LauncherMessage::SwitchAPI,
+                ButtonType::Primary,
+            ));
+        }
+
+        #[cfg(target_os = "macos")]
+        {
+            if self.api_selection == API::MacCAN {
+                return self.view_maccan(selection);
+            }
         }
 
         let mut contents = if self.api_selection == API::DPdu {
@@ -260,6 +315,75 @@ impl Launcher {
             .width(Length::Fill)
             .height(Length::Fill)
             .into()
+    }
+
+    #[cfg(target_os = "macos")]
+    fn view_maccan<'a>(
+        &'a mut self,
+        selection: Row<'a, LauncherMessage>,
+    ) -> Element<'a, LauncherMessage> {
+        let mut contents = Column::new()
+            .push(
+                get_launcher_image()
+                    .width(Length::Units(300))
+                    .height(Length::Units(300)),
+            )
+            .push(selection)
+            .spacing(10)
+            .padding(20)
+            .align_items(Align::Center);
+        if self.device_names_maccan.is_empty() {
+            contents = contents.push(text(
+                "No MacCAN devices found on this system",
+                TextType::Normal,
+            ))
+        } else {
+            contents = contents
+                .push(Text::new("Select MacCAN device"))
+                .push(picklist(
+                    &mut self.selection,
+                    &self.device_names_maccan,
+                    Some(self.selected_device_maccan.clone()),
+                    LauncherMessage::DeviceSelected,
+                ))
+                .push(
+                    button_coloured(&mut self.launch_state, "Launch OVD", ButtonType::Primary)
+                        .on_press(LaunchRequested),
+                )
+        }
+        container(contents.push(Text::new(&self.status_text)))
+            .center_x()
+            .width(Length::Fill)
+            .height(Length::Fill)
+            .into()
+    }
+
+    #[cfg(target_os = "macos")]
+    fn launch_maccan(&mut self) -> Option<WindowMessage> {
+        let device = self
+            .device_list_maccan
+            .iter()
+            .find(|d| d.name == self.selected_device_maccan)?;
+        let mut server = MacCANAPI::new(device.clone());
+        if let Err(e) = server.open_device() {
+            self.status_text = e.to_string();
+            return None;
+        }
+        Some(WindowMessage::StartApp(server.clone_box()))
+    }
+
+    #[cfg(target_os = "macos")]
+    fn find_devices_maccan(&mut self) {
+        self.device_list_maccan = MacCANDevice::find_all().unwrap_or_else(|e| {
+            self.status_text = e.to_string();
+            Vec::new()
+        });
+        self.device_names_maccan = self
+            .device_list_maccan
+            .iter()
+            .map(|d| d.name.clone())
+            .collect();
+        self.selected_device_maccan = self.device_names_maccan.get(0).cloned().unwrap_or_default();
     }
 
     fn get_device_passthru(&self) -> Result<(PassthruDevice, PassthruDrv)> {
