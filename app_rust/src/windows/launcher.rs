@@ -26,9 +26,6 @@ pub struct Launcher {
 
     selection: pick_list::State<String>,
 
-    device_names_dpdu: Vec<String>,
-    selected_device_dpdu: String,
-
     #[cfg(target_os = "linux")]
     device_names_socketcan: Vec<String>,
     #[cfg(target_os = "linux")]
@@ -50,7 +47,6 @@ pub struct Launcher {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum API {
-    DPdu,
     Passthru,
     SocketCAN,
     #[cfg(target_os = "macos")]
@@ -87,9 +83,6 @@ impl Launcher {
             device_names_passthru: passthru_device_names,
             selected_device_passthru: selected_passthru_device,
 
-            device_names_dpdu: vec![],
-            selected_device_dpdu: "".to_string(),
-
             #[cfg(target_os = "linux")]
             device_names_socketcan: Self::find_devices_socketcan(),
             #[cfg(target_os = "linux")]
@@ -124,8 +117,6 @@ impl Launcher {
             LauncherMessage::DeviceSelected(d) => {
                 if self.api_selection == API::Passthru {
                     self.selected_device_passthru = d.clone()
-                } else if self.api_selection == API::DPdu {
-                    self.selected_device_dpdu = d.clone()
                 } else {
                     #[cfg(target_os = "linux")]
                     {
@@ -151,8 +142,6 @@ impl Launcher {
                         }
                         Err(x) => self.status_text = x.to_string(),
                     }
-                } else if self.api_selection == API::DPdu {
-                    // TODO D-PDU Launching
                 } else if self.api_selection == API::SocketCAN {
                     #[cfg(target_os = "linux")]
                     {
@@ -176,15 +165,9 @@ impl Launcher {
     }
 
     pub fn view(&mut self) -> Element<LauncherMessage> {
+        #[cfg_attr(target_os = "windows", allow(unused_mut))]
         let mut selection = Row::new()
             .push(Text::new("API:"))
-            .push(radio_btn(
-                API::DPdu,
-                "D-PDU",
-                Some(self.api_selection),
-                LauncherMessage::SwitchAPI,
-                ButtonType::Primary,
-            ))
             .push(radio_btn(
                 API::Passthru,
                 "Passthru",
@@ -225,19 +208,7 @@ impl Launcher {
             }
         }
 
-        let mut contents = if self.api_selection == API::DPdu {
-            Column::new()
-                .push(
-                    get_launcher_image()
-                        .width(Length::Units(300))
-                        .height(Length::Units(300)),
-                )
-                .push(selection)
-                .push(Text::new(
-                    "D-PDU API is unimplemented, check back in a future release!",
-                ))
-                .spacing(10)
-        } else if self.api_selection == API::SocketCAN {
+        let mut contents = if self.api_selection == API::SocketCAN {
             let mut c = Column::new()
                 .push(
                     get_launcher_image()
