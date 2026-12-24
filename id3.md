@@ -20,6 +20,7 @@ One of:
 
 - A J2534 adapter, e.g. a Macchina M2.
 - A SocketCAN interface on Linux, connected to OBD-II pins 6 (CAN-H) and 14 (CAN-L).
+- A [MacCAN adapter](app_rust/README.md#platform-support) on macOS, e.g. a Kvaser Leaf, connected to the same pins.
 
 The scanner refuses to start below 11.7 V on the 12 V battery, if the adapter can measure the voltage. The ID.3 charges its 12 V battery from the high-voltage battery only while the vehicle is switched on. Keep the vehicle switched on, or use a battery charger, during long sessions.
 
